@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'Sign in · ' + ${brand.name()}">Sign in · Auth SSO</title>
+    <link rel="stylesheet" th:href="@{/assets/css/auth.css}" href="../static/assets/css/auth.css">
+    <style th:inline="text">:root { --brand: [[${brand.primaryColor()}]]; --brand-ink: color-mix(in srgb, [[${brand.primaryColor()}]] 78%, #000); --brand-soft: color-mix(in srgb, [[${brand.primaryColor()}]] 12%, #fff); }</style>
+</head>
+<body>
+<div class="shell">
+
+    <!-- Brand panel (hidden on small screens) -->
+    <aside class="aside">
+        <div class="logo">
+            <span class="logo-mark">
+                <img th:if="${brand.logoUrl() != null and !brand.logoUrl().isBlank()}" th:src="${brand.logoUrl()}" alt="">
+                <span th:unless="${brand.logoUrl() != null and !brand.logoUrl().isBlank()}" th:text="${#strings.substring(brand.name(), 0, 1)}">A</span>
+            </span>
+            <span th:text="${brand.name()}">Auth SSO</span>
+        </div>
+
+        <div class="pitch">
+            <h2 th:text="${brand.tagline()}">One account for all your apps</h2>
+            <p>Sign in once and move between every connected application without signing in again.</p>
+            <ul class="points">
+                <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 10.5l3.2 3.2L15 6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Single sign-on across apps</li>
+                <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 10.5l3.2 3.2L15 6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Your access is managed in one place</li>
+                <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 10.5l3.2 3.2L15 6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Secured with two-step verification</li>
+            </ul>
+        </div>
+
+        <small>&copy; <span th:text="${brand.name()}">Auth SSO</span></small>
+    </aside>
+
+    <!-- Form panel -->
+    <main class="main">
+        <div class="card">
+            <div class="mobile-logo">
+                <span class="logo-mark" th:text="${#strings.substring(brand.name(), 0, 1)}">A</span>
+                <span th:text="${brand.name()}">Auth SSO</span>
+            </div>
+
+            <h1>Welcome back</h1>
+            <p class="sub">
+                <span th:if="${appName != null}">Sign in to continue to <strong th:text="${appName}">App</strong>.</span>
+                <span th:unless="${appName != null}">Sign in to your account.</span>
+            </p>
+
+            <div th:if="${locked != null and locked}" class="alert alert-danger" role="alert">
+                <strong>Account temporarily locked.</strong> Too many attempts. Try again in a few minutes.
+            </div>
+            <div th:if="${param.error != null and locked == null}" class="alert alert-danger" role="alert">
+                Incorrect email or password.
+            </div>
+            <div th:if="${param.social != null}" class="alert alert-danger" role="alert" th:switch="${param.social[0]}">
+                <span th:case="'unverified'">Your Google email address is not verified, so it cannot be used to sign in.</span>
+                <span th:case="'disabled'">This account is disabled. Please contact your administrator.</span>
+                <span th:case="'domain'">Sign-up with Google is limited to certain email domains, and yours is not one of them.</span>
+                <span th:case="*">Google sign-in did not complete. Please try again.</span>
+            </div>
+            <div th:if="${param.unavailable != null}" class="alert alert-warn" role="alert">
+                Sign-in is temporarily unavailable. Please try again shortly.
+            </div>
+            <div th:if="${param.logout != null}" class="alert alert-ok" role="status">You have been signed out.</div>
+            <div th:if="${param.activated != null}" class="alert alert-ok" role="status">Account activated. You can sign in now.</div>
+            <div th:if="${param.reset != null}" class="alert alert-ok" role="status">Password updated. Sign in with your new password.</div>
+
+            <form method="post" th:action="@{/login}" action="/login" id="login-form">
+                <div class="field">
+                    <label for="username">Email</label>
+                    <input class="input" type="email" id="username" name="username" placeholder="you@example.com"
+                           autocomplete="username" required autofocus>
+                </div>
+
+                <div class="field">
+                    <div class="label-row">
+                        <label for="password">Password</label>
+                        <a th:if="${mailEnabled}" th:href="@{/forgot-password}" href="/forgot-password">Forgot password?</a>
+                    </div>
+                    <div class="pw">
+                        <input class="input" type="password" id="password" name="password" placeholder="Enter your password"
+                               autocomplete="current-password" required>
+                        <button type="button" id="pw-toggle" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+
+                <button class="btn" type="submit" th:disabled="${locked != null and locked}">
+                    <span th:text="${locked != null and locked} ? 'Temporarily locked' : 'Sign in'">Sign in</span>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </form>
+
+            <!-- Shown only when external identity providers (Google) are configured -->
+            <div th:if="${socialProviders != null and !socialProviders.isEmpty()}">
+                <div class="divider">or</div>
+                <div class="social">
+                    <a class="btn btn-ghost" th:each="p : ${socialProviders}" th:href="@{${p['url']}}" href="/oauth2/authorization/google">
+                        <svg th:if="${p['id'] == 'google'}" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+                        <span th:text="'Continue with ' + ${p['name']}">Continue with Google</span>
+                    </a>
+                </div>
+            </div>
+
+            <p class="foot" th:if="${brand.supportEmail() != null and !brand.supportEmail().isBlank()}">
+                Need help? <a th:href="'mailto:' + ${brand.supportEmail()}" th:text="${brand.supportEmail()}">support@example.com</a>
+            </p>
+        </div>
+    </main>
+</div>
+
+<script>
+    (function () {
+        var pw = document.getElementById('password'), btn = document.getElementById('pw-toggle');
+        btn.addEventListener('click', function () {
+            var show = pw.type === 'password';
+            pw.type = show ? 'text' : 'password';
+            btn.textContent = show ? 'Hide' : 'Show';
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        });
+    })();
+</script>
+</body>
+</html>

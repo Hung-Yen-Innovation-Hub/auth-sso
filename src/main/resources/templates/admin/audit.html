@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Audit log')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('audit')}"></aside>
+<main class="content" style="max-width:1300px">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="page-head">
+        <div><h1>Audit log</h1><p class="sub">Who did what, and every sign-in. Append-only.</p></div>
+        <a class="btn sm btn-plain" th:href="@{/admin/audit/export.csv(action=${action},q=${q})}">Export CSV</a>
+    </div>
+    <div class="panel">
+        <form method="get" th:action="@{/admin/audit}" class="row" style="margin-bottom:16px">
+            <select class="input sm" name="action" style="max-width:240px">
+                <option value="">All actions</option>
+                <option th:each="a : ${actions}" th:value="${a}" th:text="${a}" th:selected="${a == action}"></option>
+            </select>
+            <input class="input sm" type="search" name="q" th:value="${q}" placeholder="Search actor, target or detail" style="max-width:320px">
+            <button class="btn sm btn-plain" type="submit">Filter</button>
+        </form>
+        <div class="empty" th:if="${result.items().isEmpty()}">No entries.</div>
+        <table class="tbl" th:unless="${result.items().isEmpty()}">
+            <thead><tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>Detail</th><th>IP</th></tr></thead>
+            <tbody><tr th:each="e : ${result.items()}">
+                <td class="muted" style="white-space:nowrap"><time class="lt" th:datetime="${@fmt.iso(e.at())}" th:text="${@fmt.dt(e.at())}"></time></td>
+                <td><span class="badge" th:classappend="${#strings.contains(e.action(), 'FAIL') or #strings.contains(e.action(), 'LOCK')} ? 'bad'" th:text="${e.action()}"></span></td>
+                <td th:text="${e.actor()}"></td><td class="mono" th:text="${e.target()}" style="font-size:12px"></td>
+                <td class="muted" th:text="${e.detail()}"></td><td class="mono muted" th:text="${e.ip()}"></td>
+            </tr></tbody>
+        </table>
+        <div class="pager" th:if="${result.pages() > 1}">
+            <span>Page <span th:text="${result.page() + 1}">1</span> of <span th:text="${result.pages()}">1</span> &middot; <span th:text="${result.total()}">0</span> entries</span>
+            <span class="row">
+                <a class="btn sm btn-plain" th:if="${result.hasPrev()}" th:href="@{/admin/audit(action=${action},q=${q},page=${result.page() - 1})}">&larr; Newer</a>
+                <a class="btn sm btn-plain" th:if="${result.hasNext()}" th:href="@{/admin/audit(action=${action},q=${q},page=${result.page() + 1})}">Older &rarr;</a>
+            </span>
+        </div>
+    </div>
+</main></div>
+<script th:src="@{/assets/js/local-time.js}"></script>
+</body></html>

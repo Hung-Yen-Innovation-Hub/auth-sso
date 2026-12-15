@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('App')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('apps')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="crumb"><a th:href="@{/admin/apps}">Apps</a> / <span th:text="${app.name()}">name</span></div>
+    <div class="page-head">
+        <div><h1 th:text="${app.name()}">App</h1>
+            <p class="sub"><span class="badge brand" th:text="${app.type().name() == 'SPA' ? 'Browser / mobile' : (app.type().name() == 'WEB' ? 'Web app (server)' : 'Machine to machine')}"></span>
+                &nbsp;client_id <span class="mono" th:text="${app.clientId()}"></span></p></div>
+    </div>
+
+    <!-- Roles & permissions first: the daily work -->
+    <div class="panel" id="permissions" th:if="${app.type().name() != 'M2M'}">
+        <h2>Permissions</h2>
+        <p class="hint">What can be done in this app, named however the app expects, e.g. <span class="mono">article:publish</span>. They appear in tokens as <span class="mono">permissions</span>.</p>
+        <div class="empty" th:if="${permissions.isEmpty()}">No permissions yet.</div>
+        <table class="tbl" th:unless="${permissions.isEmpty()}">
+            <tbody><tr th:each="p : ${permissions}">
+                <td class="mono" th:text="${p.name()}">perm</td><td class="muted" th:text="${p.description()}"></td>
+                <td style="text-align:right"><form class="inline" method="post" th:action="@{/admin/apps/{id}/permissions/{pid}/delete(id=${app.id()},pid=${p.id()})}" onsubmit="return confirm('Delete this permission?')"><button class="btn sm btn-plain" type="submit">Delete</button></form></td></tr></tbody>
+        </table>
+        <form method="post" th:action="@{/admin/apps/{id}/permissions(id=${app.id()})}" class="row" style="margin-top:14px">
+            <input class="input sm mono" name="name" placeholder="article:publish" style="max-width:240px" required>
+            <input class="input sm" name="description" placeholder="Description (optional)" style="max-width:320px">
+            <button class="btn sm" type="submit">Add permission</button>
+        </form>
+    </div>
+
+    <div class="panel" id="roles" th:if="${app.type().name() != 'M2M'}">
+        <h2>Roles</h2>
+        <p class="hint">A role is a named set of permissions. Assign roles to people on their user page. They appear in tokens as <span class="mono">roles</span>. A <em>default</em> role is given to everyone who signs in to this app.</p>
+        <div class="empty" th:if="${roles.isEmpty()}">No roles yet.</div>
+        <form th:each="r : ${roles}" class="rolecard" method="post" th:action="@{/admin/apps/{id}/roles/{rid}(id=${app.id()},rid=${r.id()})}">
+            <div class="row"><h3 th:text="${r.name()}">role</h3>
+                <span class="badge" th:text="${memberCounts.getOrDefault(r.id(), 0L)} + ' assigned'">0</span><span class="spacer"></span>
+                <label class="check"><input type="checkbox" name="isDefault" value="true" th:checked="${r.isDefault()}"> default</label></div>
+            <div class="field" style="margin-top:10px"><input class="input sm" name="description" th:value="${r.description()}" placeholder="Description"></div>
+            <div class="checks" style="margin-top:12px">
+                <span class="muted" th:if="${permissions.isEmpty()}">Add permissions first.</span>
+                <label th:each="p : ${permissions}"><input type="checkbox" name="permissionIds" th:value="${p.id()}" th:checked="${rolePermissions.getOrDefault(r.id(), T(java.util.Set).of()).contains(p.id())}"><span class="mono" th:text="${p.name()}"></span></label>
+            </div>
+            <div class="row" style="margin-top:14px"><button class="btn sm" type="submit">Save role</button>
+                <button class="btn sm btn-danger" type="submit" th:formaction="@{/admin/apps/{id}/roles/{rid}/delete(id=${app.id()},rid=${r.id()})}" onclick="return confirm('Delete this role? People lose it.')">Delete role</button></div>
+        </form>
+        <form method="post" th:action="@{/admin/apps/{id}/roles(id=${app.id()})}" class="row" style="margin-top:16px">
+            <input class="input sm mono" name="name" placeholder="editor" style="max-width:200px" required>
+            <input class="input sm" name="description" placeholder="Description (optional)" style="max-width:300px">
+            <label class="check"><input type="checkbox" name="isDefault" value="true"> default</label>
+            <button class="btn sm" type="submit">Add role</button>
+        </form>
+    </div>
+
+    <!-- Credentials -->
+    <div class="panel" th:if="${app.type().name() != 'SPA'}">
+        <h2>Client secret</h2>
+        <p class="hint">Keep it on the server. It is stored hashed and cannot be shown again - create a new one if it is lost; the old one stops working immediately.</p>
+        <form method="post" th:action="@{/admin/apps/{id}/rotate-secret(id=${app.id()})}" onsubmit="return confirm('Create a new secret? The current one stops working now.')"><button class="btn sm btn-plain" type="submit">Create a new secret</button></form>
+    </div>
+
+    <!-- Integration -->
+    <div class="panel">
+        <h2>Connect your app</h2>
+        <p class="hint">Any standard OpenID Connect library works. Point it at the issuer and it discovers everything else.</p>
+        <dl class="kv">
+            <dt>Issuer</dt><dd class="mono" th:text="${issuer}"></dd>
+            <dt>Discovery</dt><dd class="mono" th:text="${issuer + '/.well-known/openid-configuration'}"></dd>
+            <dt>Client ID</dt><dd class="mono" th:text="${app.clientId()}"></dd>
+            <dt>Authorize</dt><dd class="mono" th:text="${issuer + '/oauth2/authorize'}"></dd>
+            <dt>Token</dt><dd class="mono" th:text="${issuer + '/oauth2/token'}"></dd>
+            <dt>Keys (JWKS)</dt><dd class="mono" th:text="${issuer + '/oauth2/jwks'}"></dd>
+            <dt>User info</dt><dd class="mono" th:text="${issuer + '/userinfo'}"></dd>
+        </dl>
+        <p class="hint" style="margin-top:14px">Tokens carry <span class="mono">sub</span>, <span class="mono">roles</span> and <span class="mono">permissions</span> for this app. Verify the signature with the JWKS, check <span class="mono">iss</span> and <span class="mono">aud</span> (= the client ID), then authorise from the claims.</p>
+    </div>
+
+    <!-- Settings -->
+    <div class="panel">
+        <h2>Settings</h2>
+        <form method="post" th:action="@{/admin/apps/{id}(id=${app.id()})}">
+            <div class="field" style="max-width:420px"><label>Name</label><input class="input" name="name" th:value="${app.name()}" required maxlength="200"></div>
+            <th:block th:if="${app.type().name() != 'M2M'}">
+                <div class="grid2" style="margin-top:14px">
+                    <div class="field"><label>Redirect URIs (one per line)</label><textarea class="input" name="redirectUris" th:text="${#strings.listJoin(app.redirectUris(), '&#10;')}"></textarea></div>
+                    <div class="field"><label>After sign-out, go to</label><textarea class="input" name="postLogoutRedirectUris" th:text="${#strings.listJoin(app.postLogoutRedirectUris(), '&#10;')}"></textarea></div>
+                </div>
+                <div class="field" style="margin-top:14px"><label>Scopes the app may request</label>
+                    <div class="checks"><label th:each="s : ${standardScopes}" th:if="${s != 'openid'}"><input type="checkbox" name="scopes" th:value="${s}" th:checked="${app.scopes().contains(s)}"><span th:text="${s}"></span></label></div></div>
+            </th:block>
+            <div class="field" style="margin-top:14px;max-width:420px"><label>Extra scopes</label><input class="input mono" name="extraScopes" th:value="${extraScopes}" placeholder="api.read api.write"></div>
+            <div class="grid3" style="margin-top:14px">
+                <div class="field"><label>Access token (minutes)</label><input class="input" type="number" name="accessTokenMinutes" th:value="${app.accessTokenMinutes()}" min="1" max="1440"></div>
+                <div class="field"><label>Refresh token (days)</label><input class="input" type="number" name="refreshTokenDays" th:value="${app.refreshTokenDays()}" min="1" max="365"></div>
+            </div>
+            <div class="checks" style="margin-top:14px;flex-direction:column;gap:10px" th:if="${app.type().name() != 'M2M'}">
+                <label th:if="${app.type().name() == 'WEB'}"><input type="checkbox" name="requirePkce" value="true" th:checked="${app.requirePkce()}"> Require PKCE (turn off only if your client library cannot do it)</label>
+                <label><input type="checkbox" name="requireConsent" value="true" th:checked="${app.requireConsent()}"> Ask the user to approve access (third-party apps)</label>
+            </div>
+            <div class="row"><button class="btn sm" type="submit">Save settings</button></div>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2>Delete app</h2><p class="hint">Removes the app with its roles, permissions and every sign-in. Type its client ID to confirm.</p>
+        <form method="post" th:action="@{/admin/apps/{id}/delete(id=${app.id()})}" class="row">
+            <input class="input sm mono" name="confirm" th:placeholder="${app.clientId()}" style="max-width:260px" required autocomplete="off">
+            <button class="btn sm btn-danger" type="submit">Delete app</button>
+        </form>
+    </div>
+</main></div>
+<script th:src="@{/assets/js/local-time.js}"></script>
+</body></html>

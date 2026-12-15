@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Register app')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('apps')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="crumb"><a th:href="@{/admin/apps}">Apps</a> / Register</div>
+    <div class="page-head"><h1>Register an app</h1></div>
+    <form method="post" th:action="@{/admin/apps}">
+        <div class="panel">
+            <h2>About the app</h2>
+            <div class="grid2">
+                <div class="field"><label>Name *</label><input class="input" name="name" required maxlength="200" placeholder="Billing portal" autofocus></div>
+                <div class="field"><label>Client ID</label><input class="input mono" name="clientId" maxlength="100" placeholder="auto-generated if empty"></div>
+            </div>
+            <div class="field" style="margin-top:14px"><label>Type *</label>
+                <div class="checks" style="flex-direction:column;gap:10px;margin-top:4px">
+                    <label><input type="radio" name="type" value="SPA" checked> <span><strong>Browser or mobile app</strong> - runs on the user's device, no secret (uses PKCE)</span></label>
+                    <label><input type="radio" name="type" value="WEB"> <span><strong>Web app with a server</strong> - keeps a client secret on its backend</span></label>
+                    <label><input type="radio" name="type" value="M2M"> <span><strong>Machine to machine</strong> - a service calling APIs with no user (client credentials)</span></label>
+                </div>
+            </div>
+        </div>
+        <div class="panel">
+            <h2>Sign-in redirects</h2><p class="hint">Not used for machine-to-machine apps. One URI per line. https only (http allowed for localhost). No wildcards.</p>
+            <div class="grid2">
+                <div class="field"><label>Redirect URIs</label><textarea class="input" name="redirectUris" placeholder="https://billing.example.com/callback"></textarea></div>
+                <div class="field"><label>After sign-out, go to (optional)</label><textarea class="input" name="postLogoutRedirectUris" placeholder="https://billing.example.com/"></textarea></div>
+            </div>
+        </div>
+        <div class="panel">
+            <h2>What the app may read</h2>
+            <div class="checks"><label><input type="checkbox" name="scopes" value="profile" checked> profile <span class="muted">name, picture, birthdate...</span></label>
+                <label><input type="checkbox" name="scopes" value="email" checked> email</label>
+                <label><input type="checkbox" name="scopes" value="phone"> phone</label>
+                <label><input type="checkbox" name="scopes" value="offline_access" checked> offline_access <span class="muted">stay signed in (refresh tokens)</span></label></div>
+            <div class="field" style="margin-top:14px;max-width:420px"><label>Extra scopes (optional)</label><input class="input mono" name="extraScopes" placeholder="api.read api.write"></div>
+        </div>
+        <details class="more panel"><summary>Advanced</summary>
+            <div class="grid3" style="margin-top:12px">
+                <div class="field"><label>Access token lifetime (minutes)</label><input class="input" type="number" name="accessTokenMinutes" value="15" min="1" max="1440"></div>
+                <div class="field"><label>Refresh token lifetime (days)</label><input class="input" type="number" name="refreshTokenDays" value="30" min="1" max="365"></div>
+            </div>
+            <div class="checks" style="margin-top:14px;flex-direction:column;gap:10px">
+                <label><input type="checkbox" name="requirePkce" value="true" checked> Require PKCE (always on for browser/mobile apps)</label>
+                <label><input type="checkbox" name="requireConsent" value="true"> Ask the user to approve access (third-party apps)</label>
+            </div>
+        </details>
+        <div class="row"><button class="btn sm" type="submit">Register app</button><a class="btn sm btn-plain" th:href="@{/admin/apps}">Cancel</a></div>
+    </form>
+</main></div>
+</body></html>

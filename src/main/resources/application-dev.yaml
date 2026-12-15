@@ -1,0 +1,22 @@
+# Local development profile:  ./gradlew bootRun --args='--spring.profiles.active=dev'
+# DEV ONLY values - never use these in production.
+server:
+  port: ${SERVER_PORT:9000}
+auth:
+  issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
+  public-url: ${AUTH_PUBLIC_URL:http://localhost:9000}
+  encryption-key: bdoUiGMMQ/14vXMVLvAs14ozhKFiny95crkSE7VYCjU=
+  bootstrap-admin:
+    email: admin@example.com
+    password: Admin#12345678
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:authsso}   # compose maps Postgres to 5433 (5432 is often taken)
+  mail:
+    host: localhost
+    port: 1025            # Mailpit (docker compose), UI at http://localhost:8025
+  thymeleaf:
+    cache: false
+logging:
+  level:
+    org.springframework.security: INFO

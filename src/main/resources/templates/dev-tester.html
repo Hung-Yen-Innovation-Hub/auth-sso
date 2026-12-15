@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('SSO tester')}"></head>
+<body class="plain" style="place-items:start center">
+<div class="card" style="max-width:860px;width:100%;margin-top:24px">
+    <div class="brandline"><span class="logo-mark">T</span><span>SSO tester <span class="badge warn">dev profile only</span></span></div>
+    <p class="sub">A tiny browser app that does the real OpenID Connect + PKCE flow against this server, so you can see exactly what an app receives. Register an app with redirect URI <code id="redir"></code> to test your own.</p>
+
+    <div id="signedout">
+        <div class="grid2">
+            <div class="field"><label>Client ID</label><input class="input mono" id="cid" value="demo-spa"></div>
+            <div class="field"><label>Scopes</label><input class="input mono" id="scope" value="openid profile email phone offline_access"></div>
+        </div>
+        <button class="btn" id="login" style="margin-top:16px">Sign in with SSO</button>
+        <p class="muted" style="font-size:13px;margin-top:14px">Demo users (password <span class="mono">Passw0rd!demo</span>): <span class="mono">alice@example.com</span> (editor), <span class="mono">bob@example.com</span> (viewer). Admin: <span class="mono">admin@example.com</span> / <span class="mono">Admin#12345678</span>.</p>
+    </div>
+
+    <div id="signedin" hidden>
+        <div class="alert alert-ok" id="status"></div>
+        <div class="row" style="margin-bottom:16px">
+            <button class="btn sm btn-plain" id="userinfo">Call /userinfo</button>
+            <button class="btn sm btn-plain" id="refresh">Refresh tokens</button>
+            <button class="btn sm btn-danger" id="logout">Sign out (SSO)</button>
+        </div>
+        <h2 style="font-size:16px">Authorization in the token</h2>
+        <div id="authz" style="margin:8px 0 18px"></div>
+        <h2 style="font-size:16px">ID token claims</h2><pre class="secret" id="idc" style="white-space:pre-wrap"></pre>
+        <h2 style="font-size:16px;margin-top:16px">Access token claims</h2><pre class="secret" id="atc" style="white-space:pre-wrap"></pre>
+        <h2 style="font-size:16px;margin-top:16px">Last response</h2><pre class="secret" id="out" style="white-space:pre-wrap">-</pre>
+    </div>
+</div>
+<script>
+(function () {
+  var issuer = location.origin, redirect = location.origin + '/dev/tester', S = sessionStorage;
+  var $ = function (id) { return document.getElementById(id); };
+  $('redir').textContent = redirect;
+  function b64url(buf) { var s = ''; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function rand(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+  function claims(jwt) { try { var p = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(p)))); } catch (e) { return {}; } }
+  function chips(list, cls) { return (list && list.length ? list : ['(none)']).map(function (x) { return '<span class="badge ' + cls + '" style="margin:2px 4px 2px 0">' + x.replace(/</g, '&lt;') + '</span>'; }).join(''); }
+
+  async function login() {
+    var verifier = rand(48), state = rand(12), nonce = rand(12);
+    S.setItem('v', verifier); S.setItem('state', state); S.setItem('cid', $('cid').value.trim());
+    var challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    location = issuer + '/oauth2/authorize?response_type=code&client_id=' + encodeURIComponent($('cid').value.trim()) +
+      '&redirect_uri=' + encodeURIComponent(redirect) + '&scope=' + encodeURIComponent($('scope').value.trim()) +
+      '&state=' + state + '&nonce=' + nonce + '&code_challenge=' + challenge + '&code_challenge_method=S256';
+  }
+  async function token(params) {
+    var r = await fetch(issuer + '/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params) });
+    var j = await r.json(); $('out').textContent = JSON.stringify(r.ok ? Object.assign({}, j, { access_token: '(…)', id_token: '(…)', refresh_token: j.refresh_token ? '(…)' : undefined }) : j, null, 2);
+    if (!r.ok) throw new Error(j.error_description || j.error);
+    S.setItem('tok', JSON.stringify(j)); return j;
+  }
+  function render() {
+    var t = JSON.parse(S.getItem('tok') || 'null'); if (!t) { $('signedout').hidden = false; $('signedin').hidden = true; return; }
+    $('signedout').hidden = true; $('signedin').hidden = false;
+    var idc = claims(t.id_token || ''), atc = claims(t.access_token || '');
+    $('status').textContent = 'Signed in as ' + (idc.email || idc.sub) + ' - refresh token ' + (t.refresh_token ? 'issued' : 'NOT issued');
+    $('authz').innerHTML = '<div><strong>roles</strong> &nbsp;' + chips(atc.roles, 'brand') + '</div><div style="margin-top:6px"><strong>permissions</strong> &nbsp;' + chips(atc.permissions, 'ok') + '</div>';
+    $('idc').textContent = JSON.stringify(idc, null, 2); $('atc').textContent = JSON.stringify(atc, null, 2);
+  }
+  $('login').onclick = login;
+  $('userinfo').onclick = async function () {
+    var t = JSON.parse(S.getItem('tok')); var r = await fetch(issuer + '/userinfo', { headers: { Authorization: 'Bearer ' + t.access_token } });
+    $('out').textContent = r.status + ' ' + JSON.stringify(await r.json().catch(function () { return {}; }), null, 2);
+  };
+  $('refresh').onclick = async function () {
+    var t = JSON.parse(S.getItem('tok')); if (!t.refresh_token) { $('out').textContent = 'No refresh token (app needs the offline_access scope).'; return; }
+    try { await token({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: S.getItem('cid') }); render(); } catch (e) { $('out').textContent = 'Refresh failed: ' + e.message; }
+  };
+  $('logout').onclick = function () {
+    var t = JSON.parse(S.getItem('tok') || '{}'); S.removeItem('tok');
+    location = issuer + '/connect/logout?id_token_hint=' + encodeURIComponent(t.id_token || '') + '&post_logout_redirect_uri=' + encodeURIComponent(redirect) + '&client_id=' + encodeURIComponent(S.getItem('cid') || '');
+  };
+  var q = new URLSearchParams(location.search);
+  if (q.get('code')) {
+    history.replaceState({}, '', redirect);
+    if (q.get('state') !== S.getItem('state')) { alert('state mismatch'); }
+    else token({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: redirect, client_id: S.getItem('cid'), code_verifier: S.getItem('v') }).then(render).catch(function (e) { render(); $('signedout').insertAdjacentHTML('afterbegin', '<div class="alert alert-danger">' + e.message + '</div>'); });
+  } else if (q.get('error')) {
+    history.replaceState({}, '', redirect); $('signedout').insertAdjacentHTML('afterbegin', '<div class="alert alert-danger">' + q.get('error') + ': ' + (q.get('error_description') || '') + '</div>'); render();
+  } else render();
+})();
+</script>
+</body>
+</html>

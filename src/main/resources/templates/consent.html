@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Allow access')}"></head>
+<body class="plain">
+<div class="card" style="max-width:440px;width:100%">
+    <div class="brandline"><span class="logo-mark" th:text="${#strings.substring(brand.name(), 0, 1)}">A</span><span th:text="${brand.name()}">Auth SSO</span></div>
+    <h1>Allow access?</h1>
+    <p class="sub"><strong th:text="${clientName}">App</strong> wants to:</p>
+    <form method="post" th:action="@{/oauth2/authorize}">
+        <input type="hidden" name="client_id" th:value="${clientId}">
+        <input type="hidden" name="state" th:value="${state}">
+        <ul style="list-style:none;padding:0;margin:0;display:grid;gap:10px">
+            <li th:each="s : ${scopes}" class="check">
+                <input type="checkbox" name="scope" th:value="${s.key}" checked th:id="'s-'+${s.key}">
+                <label th:for="'s-'+${s.key}" th:text="${s.value}">Scope</label>
+            </li>
+        </ul>
+        <button class="btn" type="submit">Allow</button>
+    </form>
+    <form method="post" th:action="@{/oauth2/authorize}" style="margin-top:10px">
+        <input type="hidden" name="client_id" th:value="${clientId}">
+        <input type="hidden" name="state" th:value="${state}">
+        <button class="btn btn-ghost" type="submit">Cancel</button>
+    </form>
+</div>
+</body>
+</html>

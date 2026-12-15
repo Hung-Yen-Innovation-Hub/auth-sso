@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Recovery codes')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('account')}"></aside>
+<main class="content">
+    <div class="flash ok">Two-step verification is on.</div>
+    <div class="page-head"><div><h1>Save your recovery codes</h1><p class="sub">Each code works once if you lose your phone. They are shown only now - store them somewhere safe (a password manager).</p></div></div>
+    <div class="panel">
+        <div class="codes" id="codes"><span th:each="c : ${codes}" th:text="${c}">xxxxx-xxxxx</span></div>
+        <div class="row" style="margin-top:16px">
+            <button type="button" class="btn sm btn-plain" data-copy="codes">Copy codes</button>
+            <a class="btn sm" th:href="@{/account}">I saved them</a>
+        </div>
+    </div>
+</main></div>
+<script th:src="@{/assets/js/local-time.js}"></script>
+</body></html>

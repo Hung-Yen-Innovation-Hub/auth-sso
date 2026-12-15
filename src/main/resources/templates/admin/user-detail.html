@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('User')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('users')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="crumb"><a th:href="@{/admin/users}">Users</a> / <span th:text="${user.email()}">email</span></div>
+    <div class="page-head">
+        <div>
+            <h1 th:text="${user.shownName()}">Name</h1>
+            <p class="sub">
+                <span class="badge ok" th:if="${user.status() == 'ACTIVE'}">Active</span>
+                <span class="badge warn" th:if="${user.status() == 'INVITED'}">Invited - not activated</span>
+                <span class="badge bad" th:if="${user.status() == 'INACTIVE'}">Inactive</span>
+                <span class="badge brand" th:if="${user.superAdmin()}">Administrator</span>
+                <span class="badge bad" th:if="${user.locked()}">Locked</span>
+                <span class="badge" th:if="${mfaEnabled}">2-step on</span>
+                &nbsp;<span class="mono muted" th:text="${user.id()}">id</span>
+            </p>
+        </div>
+    </div>
+
+    <!-- Access: roles per app -->
+    <div class="panel">
+        <h2>App access</h2>
+        <p class="hint">Tick the roles this person has in each app. Roles marked <span class="badge">default</span> are given to everyone automatically.</p>
+        <div class="empty" th:if="${access.isEmpty()}">No apps registered yet. <a th:href="@{/admin/apps/new}">Register one</a>.</div>
+        <form method="post" th:action="@{/admin/users/{id}/roles(id=${user.id()})}" th:unless="${access.isEmpty()}">
+            <div th:each="a : ${access}" class="rolecard">
+                <h3><a th:href="@{/admin/apps/{id}(id=${a.app().id()})}" th:text="${a.app().name()}">App</a> <span class="muted mono" th:text="${a.app().clientId()}"></span></h3>
+                <p class="muted" th:if="${a.roles().isEmpty()}" style="margin:8px 0 0;font-size:13.5px">This app has no roles yet.</p>
+                <div class="checks" style="margin-top:10px" th:unless="${a.roles().isEmpty()}">
+                    <label th:each="r : ${a.roles()}">
+                        <input type="checkbox" name="roleIds" th:value="${r.id()}" th:checked="${assigned.contains(r.id())}">
+                        <span th:text="${r.name()}">role</span> <span class="badge" th:if="${r.isDefault()}">default</span>
+                    </label>
+                </div>
+            </div>
+            <div class="row"><button class="btn sm" type="submit">Save access</button></div>
+        </form>
+    </div>
+
+    <!-- Profile -->
+    <div class="panel">
+        <h2>Profile</h2>
+        <form method="post" th:action="@{/admin/users/{id}/profile(id=${user.id()})}">
+            <div class="grid2">
+                <div class="field span2"><label>Email</label><input class="input" type="email" name="email" th:value="${user.email()}" required>
+                    <span class="muted" style="font-size:12.5px">Changing it marks the email unverified. The account id (token <code>sub</code>) never changes.</span></div>
+                <div class="field"><label>First name</label><input class="input" name="givenName" th:value="${user.givenName()}"></div>
+                <div class="field"><label>Last name</label><input class="input" name="familyName" th:value="${user.familyName()}"></div>
+                <div class="field"><label>Display name</label><input class="input" name="displayName" th:value="${user.displayName()}"></div>
+                <div class="field"><label>Phone</label><input class="input" name="phone" th:value="${user.phone()}"></div>
+                <div class="field"><label>Birthdate</label><input class="input" type="date" name="birthdate" th:value="${user.birthdate()}"></div>
+                <div class="field"><label>Language</label><input class="input" name="locale" th:value="${user.locale()}"></div>
+                <div class="field span2"><label>Time zone</label><input class="input" name="zoneinfo" th:value="${user.zoneinfo()}"></div>
+            </div>
+            <div class="row"><button class="btn sm" type="submit">Save profile</button></div>
+        </form>
+    </div>
+
+    <!-- Account actions -->
+    <div class="panel">
+        <h2>Account</h2>
+        <dl class="kv" style="margin-bottom:18px">
+            <dt>Created</dt><dd><time class="lt" th:datetime="${@fmt.iso(user.createdAt())}" th:text="${@fmt.dt(user.createdAt())}"></time></dd>
+            <dt>Last sign-in</dt><dd><time class="lt" th:datetime="${@fmt.iso(user.lastLoginAt())}" th:text="${@fmt.dt(user.lastLoginAt())}"></time></dd>
+            <dt>Connected accounts</dt><dd><span th:if="${identities.isEmpty()}" class="muted">None - password only</span><span th:each="i : ${identities}" class="badge brand" th:text="${#strings.capitalize(i.provider())} + ' · ' + ${i.email()}" style="margin-right:6px"></span></dd>
+            <dt>Email verified</dt><dd th:text="${user.emailVerified()} ? 'Yes' : 'No'">No</dd>
+        </dl>
+        <div class="row">
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/status(id=${user.id()})}" th:if="${!self and user.status() == 'ACTIVE'}"><input type="hidden" name="value" value="INACTIVE"><button class="btn sm btn-danger" type="submit">Deactivate</button></form>
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/status(id=${user.id()})}" th:if="${!self and user.status() == 'INACTIVE'}"><input type="hidden" name="value" value="ACTIVE"><button class="btn sm" type="submit">Reactivate</button></form>
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/resend-invite(id=${user.id()})}" th:if="${user.status() == 'INVITED'}"><button class="btn sm btn-plain" type="submit">Resend invitation</button></form>
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/send-reset(id=${user.id()})}" th:if="${user.status() == 'ACTIVE'}"><button class="btn sm btn-plain" type="submit" th:text="${mailEnabled} ? 'Email password reset' : 'Create password reset link'">Reset</button></form>
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/unlock(id=${user.id()})}" th:if="${user.locked()}"><button class="btn sm btn-plain" type="submit">Unlock</button></form>
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/mfa-reset(id=${user.id()})}" th:if="${mfaEnabled}"><button class="btn sm btn-plain" type="submit">Reset 2-step verification</button></form>
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/super-admin(id=${user.id()})}" th:if="${!self and !user.superAdmin()}"><input type="hidden" name="value" value="true"><button class="btn sm btn-plain" type="submit">Make administrator</button></form>
+            <form class="inline" method="post" th:action="@{/admin/users/{id}/super-admin(id=${user.id()})}" th:if="${!self and user.superAdmin()}"><input type="hidden" name="value" value="false"><button class="btn sm btn-plain" type="submit">Remove administrator</button></form>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Signed in to</h2>
+        <div class="empty" th:if="${apps.isEmpty()}">Not signed in to any app.</div>
+        <table class="tbl" th:unless="${apps.isEmpty()}">
+            <thead><tr><th>App</th><th>Signed in</th><th>Session ends</th></tr></thead>
+            <tbody><tr th:each="s : ${apps}"><td th:text="${s.appName()}"></td>
+                <td><time class="lt" th:datetime="${@fmt.iso(s.signedInAt())}" th:text="${@fmt.dt(s.signedInAt())}"></time></td>
+                <td><time class="lt" th:datetime="${@fmt.iso(s.expiresAt())}" th:text="${@fmt.dt(s.expiresAt())}"></time></td></tr></tbody>
+        </table>
+        <form method="post" th:action="@{/admin/users/{id}/revoke-sessions(id=${user.id()})}" th:unless="${apps.isEmpty()}" style="margin-top:12px"><button class="btn sm btn-danger" type="submit">Sign out of all apps</button></form>
+    </div>
+
+    <div class="panel">
+        <h2>Recent activity</h2>
+        <div class="empty" th:if="${recent.isEmpty()}">Nothing yet.</div>
+        <table class="tbl" th:unless="${recent.isEmpty()}"><tbody>
+            <tr th:each="e : ${recent}"><td class="muted"><time class="lt" th:datetime="${@fmt.iso(e.at())}" th:text="${@fmt.dt(e.at())}"></time></td>
+                <td><span class="badge" th:text="${e.action()}"></span></td><td th:text="${e.detail()}" class="muted"></td></tr>
+        </tbody></table>
+    </div>
+
+    <div class="panel" th:if="${!self}">
+        <h2>Delete user</h2><p class="hint">Removes the account, its roles and 2-step setup. The audit trail is kept. This cannot be undone - to keep the account but block access, deactivate it instead.</p>
+        <form method="post" th:action="@{/admin/users/{id}/delete(id=${user.id()})}" onsubmit="return confirm('Delete this user permanently?')"><button class="btn sm btn-danger" type="submit">Delete user</button></form>
+    </div>
+</main></div>
+<script th:src="@{/assets/js/local-time.js}"></script>
+</body></html>

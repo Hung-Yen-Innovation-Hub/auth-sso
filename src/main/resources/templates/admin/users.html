@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Users')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('users')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="page-head">
+        <div><h1>Users</h1><p class="sub"><span th:text="${result.total()}">0</span> accounts</p></div>
+        <div class="row">
+            <form class="searchbar" method="get" th:action="@{/admin/users}">
+                <input class="input" type="search" name="q" th:value="${q}" placeholder="Search name or email">
+                <button class="btn sm btn-plain" type="submit">Search</button>
+            </form>
+            <a class="btn sm" th:href="@{/admin/users/new}">+ New user</a>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="empty" th:if="${result.items().isEmpty()}">No users found.</div>
+        <table class="tbl" th:unless="${result.items().isEmpty()}">
+            <thead><tr><th>User</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+            <tbody><tr th:each="u : ${result.items()}">
+                <td><a th:href="@{/admin/users/{id}(id=${u.id()})}"><strong th:text="${u.shownName()}">Name</strong></a><br><span class="muted" th:text="${u.email()}">email</span></td>
+                <td>
+                    <span class="badge ok" th:if="${u.status() == 'ACTIVE'}">Active</span>
+                    <span class="badge warn" th:if="${u.status() == 'INVITED'}">Invited</span>
+                    <span class="badge bad" th:if="${u.status() == 'INACTIVE'}">Inactive</span>
+                    <span class="badge brand" th:if="${u.superAdmin()}">Admin</span>
+                    <span class="badge bad" th:if="${u.locked()}">Locked</span>
+                </td>
+                <td class="muted"><time class="lt" th:datetime="${@fmt.iso(u.lastLoginAt())}" th:text="${@fmt.dt(u.lastLoginAt())}"></time></td>
+                <td style="text-align:right"><a class="btn sm btn-plain" th:href="@{/admin/users/{id}(id=${u.id()})}">Manage</a></td>
+            </tr></tbody>
+        </table>
+        <div class="pager" th:if="${result.pages() > 1}">
+            <span>Page <span th:text="${result.page() + 1}">1</span> of <span th:text="${result.pages()}">1</span></span>
+            <span class="row">
+                <a class="btn sm btn-plain" th:if="${result.hasPrev()}" th:href="@{/admin/users(q=${q},page=${result.page() - 1})}">&larr; Previous</a>
+                <a class="btn sm btn-plain" th:if="${result.hasNext()}" th:href="@{/admin/users(q=${q},page=${result.page() + 1})}">Next &rarr;</a>
+            </span>
+        </div>
+    </div>
+</main></div>
+<script th:src="@{/assets/js/local-time.js}"></script>
+</body></html>

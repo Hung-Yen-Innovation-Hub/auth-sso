@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title th:text="${title} + ' · ' + ${brand.name()}">Page</title>
+    <link rel="stylesheet" th:href="@{/assets/css/auth.css}">
+    <link rel="stylesheet" th:href="@{/assets/css/admin.css}">
+    <style th:inline="text">:root { --brand: [[${brand.primaryColor()}]]; --brand-ink: color-mix(in srgb, [[${brand.primaryColor()}]] 78%, #000); --brand-soft: color-mix(in srgb, [[${brand.primaryColor()}]] 12%, #fff); }</style>
+</head>
+<body>
+<aside class="side" th:fragment="nav(active)">
+    <div class="side-brand">
+        <span class="logo-mark">
+            <img th:if="${brand.logoUrl() != null and !brand.logoUrl().isBlank()}" th:src="${brand.logoUrl()}" alt="">
+            <span th:unless="${brand.logoUrl() != null and !brand.logoUrl().isBlank()}" th:text="${#strings.substring(brand.name(), 0, 1)}">A</span>
+        </span>
+        <span th:text="${brand.name()}">Auth SSO</span>
+    </div>
+    <a class="nav" th:classappend="${active == 'account'} ? 'on'" th:href="@{/account}">My account</a>
+    <th:block th:if="${me != null and me.superAdmin()}">
+        <div class="side-label">Administration</div>
+        <a class="nav" th:classappend="${active == 'users'} ? 'on'" th:href="@{/admin/users}">Users</a>
+        <a class="nav" th:classappend="${active == 'apps'} ? 'on'" th:href="@{/admin/apps}">Apps &amp; access</a>
+        <a class="nav" th:classappend="${active == 'audit'} ? 'on'" th:href="@{/admin/audit}">Audit log</a>
+    </th:block>
+    <div class="side-foot" th:if="${me != null}">
+        <strong th:text="${me.shownName()}">Name</strong>
+        <small th:text="${me.email()}">me@example.com</small>
+        <form th:action="@{/logout}" method="post" class="inline"><button class="btn-link" type="submit">Sign out</button></form>
+    </div>
+</aside>
+<th:block th:fragment="flash">
+    <div class="flash ok" th:if="${ok != null}">
+        <span th:text="${ok}">Done</span>
+        <div class="copybox" th:if="${link != null}">
+            <input class="input sm" id="flash-link" readonly th:value="${link}">
+            <button type="button" class="btn sm btn-plain" data-copy="flash-link">Copy</button>
+        </div>
+        <div th:if="${newSecret != null}">
+            <strong>Client secret - copy it now, it is shown only once:</strong>
+            <div class="secret" id="flash-secret" th:text="${newSecret}">secret</div>
+        </div>
+    </div>
+    <div class="flash error" th:if="${error != null}" th:text="${error}">Error</div>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,85 @@
+server:
+  port: 9000
+  forward-headers-strategy: framework      # honour X-Forwarded-* from a reverse proxy
+  servlet:
+    session:
+      cookie:
+        name: AUTHSSO_SESSION
+        secure: ${AUTH_COOKIE_SECURE:false} # set true when served over https (production)
+
+auth:
+  # Public URL of this service; becomes the token "iss". Must be identical for every app and reachable by browsers.
+  issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
+  # Base of the links put in emails.
+  public-url: ${AUTH_PUBLIC_URL:${AUTH_ISSUER_URI:http://localhost:9000}}
+  # 32 random bytes, base64 (openssl rand -base64 32). Encrypts the token-signing key and MFA secrets.
+  # Keep it secret and stable: losing it invalidates stored MFA secrets and the signing key.
+  encryption-key: ${AUTH_ENCRYPTION_KEY:}
+  security:
+    max-failed-attempts: ${AUTH_MAX_FAILED_ATTEMPTS:5}
+    lock-minutes: ${AUTH_LOCK_MINUTES:10}
+  mail:
+    from: ${AUTH_MAIL_FROM:Auth SSO <no-reply@localhost>}
+    activation-ttl-hours: ${AUTH_ACTIVATION_TTL_HOURS:48}
+    reset-ttl-minutes: ${AUTH_RESET_TTL_MINUTES:60}
+  mfa:
+    issuer: ${AUTH_MFA_ISSUER:${AUTH_BRAND_NAME:Auth SSO}}   # name shown in the authenticator app
+  # Created on first start when there are no users. Leave password empty to have one generated and logged once.
+  bootstrap-admin:
+    email: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:}
+  # "Continue with Google". Leave the client id/secret empty to hide the button.
+  # Register this redirect URI in Google Cloud Console: <public-url>/login/oauth2/code/google
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # Comma-separated email domains allowed to SIGN UP through Google (empty = anyone with a verified Google email).
+    # People who already have an account are never blocked by this.
+    allowed-domains: ${AUTH_GOOGLE_ALLOWED_DOMAINS:}
+    # Empty = real Google. Only override to test against a mock OIDC provider.
+    issuer-uri: ${AUTH_GOOGLE_ISSUER_URI:}
+  branding:
+    name: ${AUTH_BRAND_NAME:Auth SSO}
+    tagline: ${AUTH_BRAND_TAGLINE:One account for all your apps}
+    primary-color: ${AUTH_BRAND_COLOR:#4f46e5}
+    logo-url: ${AUTH_BRAND_LOGO_URL:}
+    support-email: ${AUTH_BRAND_SUPPORT_EMAIL:}
+
+spring:
+  application:
+    name: auth-sso
+  config:
+    import: optional:file:.env[.properties]   # local secrets file (gitignored); real env vars still win
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:authsso}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  # Outgoing mail (invitations, password reset). Empty host = email is off; the admin UI then shows the link to copy.
+  mail:
+    host: ${AUTH_MAIL_HOST:}
+    port: ${AUTH_MAIL_PORT:25}
+    username: ${AUTH_MAIL_USERNAME:}
+    password: ${AUTH_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${AUTH_MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${AUTH_MAIL_STARTTLS:false}
+      mail.smtp.ssl.enable: ${AUTH_MAIL_SSL:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  thymeleaf:
+    cache: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      enabled: false   # an unreachable SMTP server must not mark the service as down

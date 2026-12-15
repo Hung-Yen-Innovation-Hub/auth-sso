@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('New user')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('users')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="crumb"><a th:href="@{/admin/users}">Users</a> / New</div>
+    <div class="page-head"><h1>New user</h1></div>
+    <form method="post" th:action="@{/admin/users}">
+        <div class="panel">
+            <h2>Person</h2><p class="hint">Common profile details. The person can edit them later.</p>
+            <div class="grid2">
+                <div class="field span2"><label>Email *</label><input class="input" type="email" name="email" required autofocus placeholder="name@company.com"></div>
+                <div class="field"><label>First name</label><input class="input" name="givenName" maxlength="100"></div>
+                <div class="field"><label>Last name</label><input class="input" name="familyName" maxlength="100"></div>
+                <div class="field"><label>Display name</label><input class="input" name="displayName" maxlength="200"></div>
+                <div class="field"><label>Phone</label><input class="input" name="phone" maxlength="24"></div>
+            </div>
+        </div>
+        <div class="panel">
+            <h2>How do they get in?</h2>
+            <div class="checks" style="flex-direction:column;gap:12px;margin-top:8px">
+                <label><input type="radio" name="mode" value="INVITE" checked>
+                    <span><strong>Send an invitation</strong> - they choose their own password
+                        <span class="muted" th:text="${mailEnabled} ? '(email is configured)' : '(email is not configured: you will get a link to share)'"></span></span></label>
+                <label><input type="radio" name="mode" value="PASSWORD" id="mode-pw"> <span><strong>Set a password now</strong> - the account is active immediately</span></label>
+            </div>
+            <div class="field" style="max-width:360px;margin-top:14px"><label>Password (only for "set now")</label><input class="input" type="password" name="password" autocomplete="new-password" minlength="10"></div>
+            <div class="checks" style="margin-top:16px"><label><input type="checkbox" name="superAdmin" value="true"> Administrator of this service (can manage users, apps and access)</label></div>
+        </div>
+        <div class="row"><button class="btn sm" type="submit">Create user</button><a class="btn sm btn-plain" th:href="@{/admin/users}">Cancel</a></div>
+    </form>
+</main></div>
+</body></html>

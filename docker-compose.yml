@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: authsso
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports: ["${AUTHSSO_DB_PORT:-5432}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  mailpit:            # dev SMTP sink for invitation / reset emails (UI on :8025)
+    image: axllent/mailpit
+    ports: ["1025:1025", "8025:8025"]
+volumes:
+  pgdata:

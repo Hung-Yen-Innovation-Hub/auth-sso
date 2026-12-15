@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Apps')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('apps')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="page-head">
+        <div><h1>Apps &amp; access</h1><p class="sub">Every app that signs people in through this service. Each app defines its own roles and permissions.</p></div>
+        <a class="btn sm" th:href="@{/admin/apps/new}">+ Register app</a>
+    </div>
+    <div class="panel">
+        <div class="empty" th:if="${apps.isEmpty()}">No apps yet. Register your first one to start single sign-on.</div>
+        <table class="tbl" th:unless="${apps.isEmpty()}">
+            <thead><tr><th>App</th><th>Type</th><th>Client ID</th><th></th></tr></thead>
+            <tbody><tr th:each="a : ${apps}">
+                <td><a th:href="@{/admin/apps/{id}(id=${a.id()})}"><strong th:text="${a.name()}">Name</strong></a></td>
+                <td><span class="badge brand" th:text="${a.type().name() == 'SPA' ? 'Browser / mobile' : (a.type().name() == 'WEB' ? 'Web app (server)' : 'Machine to machine')}"></span></td>
+                <td class="mono" th:text="${a.clientId()}">client</td>
+                <td style="text-align:right"><a class="btn sm btn-plain" th:href="@{/admin/apps/{id}(id=${a.id()})}">Manage</a></td>
+            </tr></tbody>
+        </table>
+    </div>
+</main></div>
+</body></html>

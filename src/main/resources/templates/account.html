@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('My account')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('account')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="page-head"><div><h1>My account</h1><p class="sub" th:text="${user.email()}">me@example.com</p></div></div>
+
+    <div class="panel">
+        <h2>Profile</h2><p class="hint">Apps you sign in to can read these details, depending on what they ask for.</p>
+        <form method="post" th:action="@{/account/profile}">
+            <div class="grid2">
+                <div class="field"><label>First name</label><input class="input" name="givenName" th:value="${user.givenName()}" maxlength="100"></div>
+                <div class="field"><label>Last name</label><input class="input" name="familyName" th:value="${user.familyName()}" maxlength="100"></div>
+                <div class="field"><label>Display name</label><input class="input" name="displayName" th:value="${user.displayName()}" maxlength="200" placeholder="How your name appears in apps"></div>
+                <div class="field"><label>Phone</label><input class="input" name="phone" th:value="${user.phone()}" placeholder="+84 90 000 0000" maxlength="24"></div>
+                <div class="field"><label>Birthdate</label><input class="input" type="date" name="birthdate" th:value="${user.birthdate()}"></div>
+                <div class="field"><label>Language</label><input class="input" name="locale" th:value="${user.locale()}" placeholder="en, vi, fr-CA..." maxlength="20"></div>
+                <div class="field span2"><label>Time zone</label><input class="input" name="zoneinfo" th:value="${user.zoneinfo()}" placeholder="Asia/Ho_Chi_Minh" maxlength="64"></div>
+            </div>
+            <div class="row"><button class="btn sm" type="submit">Save profile</button></div>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2>Password</h2><p class="hint">Changing it signs you out of every app.</p>
+        <form method="post" th:action="@{/account/password}">
+            <div class="grid3">
+                <div class="field"><label>Current password</label><input class="input" type="password" name="current" autocomplete="current-password" required></div>
+                <div class="field"><label>New password</label><input class="input" type="password" name="password" autocomplete="new-password" minlength="10" required></div>
+                <div class="field"><label>Repeat new password</label><input class="input" type="password" name="confirm" autocomplete="new-password" minlength="10" required></div>
+            </div>
+            <div class="row"><button class="btn sm" type="submit">Change password</button></div>
+        </form>
+    </div>
+
+    <div class="panel" th:unless="${identities.isEmpty()}">
+        <h2>Connected accounts</h2>
+        <p class="hint">External accounts you can use to sign in. With Google, two-step verification is handled by Google.</p>
+        <table class="tbl"><tbody><tr th:each="i : ${identities}">
+            <td><strong th:text="${#strings.capitalize(i.provider())}">Google</strong></td><td class="muted" th:text="${i.email()}"></td>
+            <td class="muted">since <time class="lt" th:datetime="${@fmt.iso(i.linkedAt())}" th:text="${@fmt.dt(i.linkedAt())}"></time></td></tr></tbody></table>
+    </div>
+
+    <div class="panel">
+        <h2>Two-step verification <span class="badge ok" th:if="${mfaEnabled}">On</span><span class="badge" th:unless="${mfaEnabled}">Off</span></h2>
+        <th:block th:unless="${mfaEnabled}">
+            <p class="hint">Ask for a code from an authenticator app each time you sign in.</p>
+            <a class="btn sm" th:href="@{/account/mfa/setup}">Set up</a>
+        </th:block>
+        <th:block th:if="${mfaEnabled}">
+            <p class="hint"><span th:text="${recoveryLeft}">8</span> recovery codes left. To turn it off, confirm your password.</p>
+            <form method="post" th:action="@{/account/mfa/disable}" class="row">
+                <input class="input sm" type="password" name="password" placeholder="Your password" style="max-width:260px" required>
+                <button class="btn sm btn-danger" type="submit">Turn off</button>
+            </form>
+        </th:block>
+    </div>
+
+    <div class="panel">
+        <h2>Apps you are signed in to</h2>
+        <p class="hint">Signing out of an app ends its access within minutes.</p>
+        <div class="empty" th:if="${apps.isEmpty()}">No apps are signed in right now.</div>
+        <table class="tbl" th:unless="${apps.isEmpty()}">
+            <thead><tr><th>App</th><th>Signed in</th><th>Session ends</th><th></th></tr></thead>
+            <tbody><tr th:each="s : ${apps}">
+                <td th:text="${s.appName()}">App</td>
+                <td><time class="lt" th:datetime="${@fmt.iso(s.signedInAt())}" th:text="${@fmt.dt(s.signedInAt())}"></time></td>
+                <td><time class="lt" th:datetime="${@fmt.iso(s.expiresAt())}" th:text="${@fmt.dt(s.expiresAt())}"></time></td>
+                <td style="text-align:right"><form class="inline" method="post" th:action="@{/account/sessions/{id}/revoke(id=${s.id()})}"><button class="btn sm btn-plain" type="submit">Sign out</button></form></td>
+            </tr></tbody>
+        </table>
+    </div>
+</main></div>
+<script th:src="@{/assets/js/local-time.js}"></script>
+</body></html>

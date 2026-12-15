@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Set up two-step verification')}"></head>
+<body><div class="app">
+<aside th:replace="~{fragments :: nav('account')}"></aside>
+<main class="content">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="crumb"><a th:href="@{/account}">My account</a> / Two-step verification</div>
+    <div class="page-head"><div><h1>Set up two-step verification</h1><p class="sub">Protect your account with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password...).</p></div></div>
+    <div class="panel">
+        <div class="grid2" style="align-items:start">
+            <div>
+                <h2>1. Scan the QR code</h2>
+                <p class="hint">Or enter this key by hand:</p>
+                <div class="qr" th:utext="${qr}"></div>
+                <div class="secret" th:text="${secret}" style="margin-top:12px;font-size:13px">KEY</div>
+            </div>
+            <div>
+                <h2>2. Enter the 6-digit code</h2>
+                <p class="hint">To confirm it works. You will get recovery codes next.</p>
+                <form method="post" th:action="@{/account/mfa/confirm}">
+                    <input class="input code-input" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" required>
+                    <button class="btn" type="submit">Turn on</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main></div>
+<script th:src="@{/assets/js/local-time.js}"></script>
+</body></html>
