@@ -29,7 +29,6 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
@@ -44,15 +43,16 @@ public class AuthorizationServerConfig {
   @Order(Ordered.HIGHEST_PRECEDENCE)
   public SecurityFilterChain authorizationServerChain(
       HttpSecurity http, RegisteredClientRepository clients) throws Exception {
-    OAuth2AuthorizationServerConfigurer as = OAuth2AuthorizationServerConfigurer.authorizationServer();
-    http.securityMatcher(as.getEndpointsMatcher())
-        .with(as, server -> server
-            .authorizationEndpoint(e -> e.consentPage("/oauth2/consent"))
-            .oidc(Customizer.withDefaults())
-            // PKCE-only public clients (SPAs, mobile) must be able to refresh without a secret.
-            .clientAuthentication(ca -> ca
-                .authenticationConverter(new PublicClientRefreshTokenAuthenticationConverter())
-                .authenticationProvider(new PublicClientRefreshTokenAuthenticationProvider(clients))))
+    http.oauth2AuthorizationServer(server -> {
+          http.securityMatcher(server.getEndpointsMatcher()); // this chain serves only the protocol endpoints
+          server
+              .authorizationEndpoint(e -> e.consentPage("/oauth2/consent"))
+              .oidc(Customizer.withDefaults())
+              // PKCE-only public clients (SPAs, mobile) must be able to refresh without a secret.
+              .clientAuthentication(ca -> ca
+                  .authenticationConverter(new PublicClientRefreshTokenAuthenticationConverter())
+                  .authenticationProvider(new PublicClientRefreshTokenAuthenticationProvider(clients)));
+        })
         .authorizeHttpRequests(a -> a.anyRequest().authenticated())
         .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults())) // for /userinfo
         .exceptionHandling(ex -> {

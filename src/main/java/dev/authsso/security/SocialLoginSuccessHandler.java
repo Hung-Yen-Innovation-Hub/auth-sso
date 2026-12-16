@@ -6,12 +6,16 @@ import dev.authsso.service.SocialAccountService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.CredentialsContainer;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -64,7 +68,11 @@ public class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
     UserAccount user = r.user();
     UserDetails ud = details.loadUserByUsername(user.email());
     ((CredentialsContainer) ud).eraseCredentials();
-    UsernamePasswordAuthenticationToken ours = UsernamePasswordAuthenticationToken.authenticated(ud, null, ud.getAuthorities());
+    // The "factor" says how and when they authenticated; it becomes the ID token's auth_time. A password login gets
+    // one from Spring Security automatically; here we add it ourselves.
+    List<GrantedAuthority> authorities = new ArrayList<>(ud.getAuthorities());
+    authorities.add(FactorGrantedAuthority.withAuthority(FactorGrantedAuthority.AUTHORIZATION_CODE_AUTHORITY).build());
+    UsernamePasswordAuthenticationToken ours = UsernamePasswordAuthenticationToken.authenticated(ud, null, authorities);
     ours.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
     login.signIn(req, res, ours); // replaces Google's authentication in the session
     login.complete(req, res, ours, provider);

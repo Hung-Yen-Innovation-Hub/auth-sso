@@ -1,0 +1,102 @@
+import flow, json, re, sys, subprocess, urllib.parse
+from flow import client, req, csrf, jwt, pkce, token
+BASE = flow.BASE; MOCK = flow.MOCK
+
+def ok(c, m):
+    print(("PASS " if c else "FAIL ") + m)
+    if not c: sys.exit(1)
+def sql(q): return subprocess.check_output(["docker", "exec", flow.PG, "psql", "-U", "postgres", "-d", "authsso", "-tAc", q]).decode().strip()
+def idp(email, sub, verified=1, given="Test"): req(client()[0], "GET", MOCK + "/set?" + urllib.parse.urlencode(dict(email=email, sub=sub, verified=verified, given=given)))
+
+def google(op):
+    """Click 'Continue with Google' and ride the redirects; returns the app's final response to the callback."""
+    st, h, b = req(op, "GET", "/oauth2/authorization/google"); assert st == 302 and h["Location"].startswith(MOCK + "/authorize"), (st, h)
+    st, h, b = req(op, "GET", h["Location"]); assert st == 302 and "/login/oauth2/code/google" in h["Location"], (st, h)
+    return req(op, "GET", h["Location"])
+
+# the button is there
+st, h, b = req(client()[0], "GET", "/login"); ok("Continue with Google" in b and "/oauth2/authorization/google" in b, "login page shows 'Continue with Google'")
+ok('name="password"' in b, "password form is still there")
+
+# A. brand-new person signs up with a verified Google email
+idp("newbie@gmail.test", "g-new-1", given="Newbie"); op, _ = client()
+st, h, b = google(op); ok(st == 302 and h["Location"].endswith("/account"), "new Google user lands on /account (%s)" % h.get("Location"))
+st, h, b = req(op, "GET", "/account"); ok(st == 200 and "newbie@gmail.test" in b and "Connected accounts" in b and "Google" in b, "account page shows the Google connection")
+ok(sql("select status||','||email_verified||','||given_name from app_user where email='newbie@gmail.test'") == "ACTIVE,true,Newbie", "account created: active, verified, name from Google")
+newbie = sql("select id from app_user where email='newbie@gmail.test'")
+ok(sql("select count(*) from user_identity where user_id='%s'" % newbie) == "1", "one identity row")
+st, h, b = req(op, "GET", "/admin/users"); ok(st == 403, "a Google sign-up is not an admin")
+
+# B. coming back with the same Google account reuses the account
+op, _ = client(); st, h, b = google(op); ok(st == 302, "returning Google user signs in")
+ok(sql("select count(*) from app_user where email='newbie@gmail.test'") == "1" and sql("select count(*) from user_identity where provider='google'") == "1", "no duplicate account or identity")
+# ... even if the Google email changes (matched on sub, not email)
+idp("renamed@gmail.test", "g-new-1"); op, _ = client(); st, h, b = google(op)
+st, h, b = req(op, "GET", "/account"); ok("newbie@gmail.test" in b, "identity is matched on Google's sub, not on email")
+
+# C. full SSO: an app asks for a login, the person uses Google, the app gets OUR tokens
+idp("newbie@gmail.test", "g-new-1")
+v, c = pkce(); op, _ = client(); redirect = BASE + "/dev/tester"
+q = urllib.parse.urlencode(dict(response_type="code", client_id="demo-spa", redirect_uri=redirect, scope="openid profile email offline_access", state="s", nonce="n", code_challenge=c, code_challenge_method="S256"))
+st, h, b = req(op, "GET", "/oauth2/authorize?" + q); ok(st == 302 and "/login" in h["Location"], "app sends the browser to our login")
+st, h, b = req(op, "GET", "/login"); ok("Sign in to continue to" in b and "Demo SPA" in b, "login says which app is asking")
+st, h, b = google(op); ok(st == 302 and "/oauth2/authorize" in h["Location"], "after Google, the original authorize request resumes (%s)" % h["Location"][:50])
+st, h, b = req(op, "GET", h["Location"]); ok(st == 302 and h["Location"].startswith(redirect), "app redirected back with a code")
+code = urllib.parse.parse_qs(urllib.parse.urlparse(h["Location"]).query)["code"][0]
+st, h, b = token(op, grant_type="authorization_code", code=code, redirect_uri=redirect, client_id="demo-spa", code_verifier=v); t = json.loads(b)
+at, idt = jwt(t["access_token"]), jwt(t["id_token"])
+ok(isinstance(idt.get("auth_time"), int), "ID token carries auth_time")
+ok(at["sub"] == newbie and idt["email"] == "newbie@gmail.test", "token sub is OUR account id, not Google's: %s" % at["sub"][:8])
+ok(at["roles"] == ["viewer"] and at["permissions"] == ["article:read"], "roles/permissions come from us (default role): %s" % at["roles"])
+ok("g-new-1" not in json.dumps(at) + json.dumps(idt), "Google's own id never leaks to the app")
+st, h, b = token(op, grant_type="refresh_token", refresh_token=t["refresh_token"], client_id="demo-spa"); ok(st == 200, "refresh works for a Google-signed-in session (principal serialised fine)")
+
+# D. an existing local account, same verified email -> auto-link; our 2-step is skipped
+bob = sql("select id from app_user where email='bob@example.com'")
+sql("insert into user_mfa (user_id, secret_enc, enabled) values ('%s', 'x', true)" % bob)
+idp("bob@example.com", "g-bob-1"); op, _ = client(); st, h, b = google(op)
+ok(st == 302 and h["Location"].endswith("/account"), "bob linked by verified email, no /mfa step (%s)" % h["Location"])
+st, h, b = req(op, "GET", "/account"); ok("bob@example.com" in b and "Bob Viewer" in b or "Bob" in b, "signed in as the existing bob")
+ok(sql("select count(*) from user_identity where user_id='%s'" % bob) == "1" and sql("select count(*) from app_user where email='bob@example.com'") == "1", "linked to bob, not duplicated")
+sql("delete from user_mfa where user_id='%s'" % bob)
+
+# E/F. unverified Google email is never trusted
+idp("unv@gmail.test", "g-unv", verified=0); op, _ = client(); st, h, b = google(op)
+ok(h["Location"].endswith("/login?social=unverified"), "unverified email refused")
+ok(sql("select count(*) from app_user where email='unv@gmail.test'") == "0", "no account created for it")
+st, h, b = req(op, "GET", "/account"); ok(st == 302 and "/login" in h["Location"], "refused login leaves no session behind")
+st, h, b = req(op, "GET", "/login?social=unverified"); ok("not verified" in b, "login page explains why")
+idp("bob@example.com", "g-evil", verified=0); op, _ = client(); st, h, b = google(op)
+ok(h["Location"].endswith("social=unverified") and sql("select count(*) from user_identity where provider_sub='g-evil'") == "0", "unverified email claiming bob's address cannot take over bob")
+
+# G. deactivated account stays out
+sql("update app_user set status='INACTIVE' where email='alice@example.com'")
+idp("alice@example.com", "g-alice"); op, _ = client(); st, h, b = google(op)
+ok(h["Location"].endswith("social=disabled") and sql("select count(*) from user_identity where provider_sub='g-alice'") == "0", "deactivated account refused, not linked")
+sql("update app_user set status='ACTIVE' where email='alice@example.com'")
+# ... and a linked identity of a later-deactivated account is refused too
+sql("update app_user set status='INACTIVE' where email='bob@example.com'")
+idp("bob@example.com", "g-bob-1"); op, _ = client(); st, h, b = google(op); ok(h["Location"].endswith("social=disabled"), "linked identity of a deactivated account refused")
+sql("update app_user set status='ACTIVE' where email='bob@example.com'")
+
+# H. invited person accepts by signing in with Google (mailbox proven)
+adm, _ = client(); st, h, b = req(adm, "GET", "/login"); req(adm, "POST", "/login", {"username": "admin", "password": flow.ADMIN_PASSWORD, "_csrf": csrf(b)})
+st, h, b = req(adm, "GET", "/admin/users/new"); req(adm, "POST", "/admin/users", dict(email="carol@gmail.test", givenName="Carol", mode="INVITE", _csrf=csrf(b)))
+ok(sql("select status from app_user where email='carol@gmail.test'") == "INVITED", "carol invited")
+idp("carol@gmail.test", "g-carol"); op, _ = client(); st, h, b = google(op)
+ok(sql("select status||','||email_verified from app_user where email='carol@gmail.test'") == "ACTIVE,true" and h["Location"].endswith("/account"), "invited account activated by Google sign-in")
+
+# I. an existing administrator account keeps its rights when it signs in with Google
+sql("update app_user set is_super_admin=true where email='bob@example.com'")
+idp("bob@example.com", "g-bob-1"); op, _ = client(); st, h, b = google(op)
+st, h, b = req(op, "GET", "/admin/users"); ok(st == 200, "admin via Google can open the admin console")
+st, h, b = req(op, "GET", "/admin/users/" + bob); ok("Connected accounts" in b and "google" in b.lower(), "admin user page lists the connection")
+sql("update app_user set is_super_admin=false where email='bob@example.com'")
+
+# J. audit
+st, h, b = req(adm, "GET", "/admin/audit"); ok("IDENTITY_LINKED" in b and "USER_CREATED" in b and "social sign-in refused" in b, "audit shows links, sign-ups and refusals")
+st, h, b = req(adm, "GET", "/admin/audit?q=google"); ok("LOGIN_SUCCESS" in b, "audit records LOGIN_SUCCESS with provider")
+
+# K. password login still fine alongside
+op, _ = client(); st, h, b = req(op, "GET", "/login"); st, h, b2 = req(op, "POST", "/login", {"username": "alice@example.com", "password": "Passw0rd!demo", "_csrf": csrf(b)}); ok(st == 302 and not h["Location"].endswith("error"), "password login still works")
+print("ALL OK")

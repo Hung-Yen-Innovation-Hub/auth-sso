@@ -3,7 +3,7 @@
 A general-purpose single sign-on service. Any app that speaks OpenID Connect can sign people in through it and
 receive **roles** and **permissions** in the token - no code change here to onboard a new app.
 
-Built on Spring Boot 3.5 / Spring Authorization Server, Java 21, Postgres.
+Built on Spring Boot 4.2 / Spring Security 7 Authorization Server, Java 25, Postgres.
 
 ## Run it locally
 
@@ -99,8 +99,18 @@ Behaviour:
 * Revoking an app session kills its refresh token; the already-issued access token lives until it expires (default 15 min).
 * One signing key, no rotation UI yet. No self-registration, social login or user groups yet.
 
+## Fast start
+
+```bash
+scripts/build-aot.sh --spring.profiles.active=dev   # needs the database; redo after code or JDK changes
+scripts/run-aot.sh --spring.profiles.active=dev
+```
+
+Uses a Java 25 AOT cache and compact object headers.
+
 ## Tests
 
 ```bash
-./gradlew test      # unit tests: TOTP (RFC 6238 vectors), password policy, redirect-URI rules, cipher, CSV
+./gradlew test                        # unit tests
+./gradlew bootJar && e2e/run.sh       # end to end, with throwaway Postgres, Mailpit and a mock Google (needs Docker)
 ```

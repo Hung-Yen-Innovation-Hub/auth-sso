@@ -3,7 +3,6 @@ package dev.authsso.config;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import org.springframework.http.HttpHeaders;
-import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -26,7 +25,6 @@ import org.springframework.util.StringUtils;
 public final class PublicClientRefreshTokenAuthenticationConverter
     implements AuthenticationConverter {
 
-  @Nullable
   @Override
   public Authentication convert(HttpServletRequest request) {
     String grantType = request.getParameter(OAuth2ParameterNames.GRANT_TYPE);
