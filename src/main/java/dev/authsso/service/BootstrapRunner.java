@@ -10,44 +10,54 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-/** First start: when there are no users, create the first super admin so someone can sign in. */
+/**
+ * Keeps the built-in "admin" account. It is created when missing; when AUTH_ADMIN_PASSWORD is set, that is always the
+ * password (changing the setting and restarting changes it). Without it, one is generated on creation and logged once.
+ */
 @Component
 @Order(1)
 public class BootstrapRunner implements ApplicationRunner {
 
   private static final Logger log = LoggerFactory.getLogger(BootstrapRunner.class);
   private final UserService users;
+  private final SessionService sessions;
   private final AuthProperties props;
   private final AuditService audit;
 
-  public BootstrapRunner(UserService users, AuthProperties props, AuditService audit) {
+  public BootstrapRunner(UserService users, SessionService sessions, AuthProperties props, AuditService audit) {
     this.users = users;
+    this.sessions = sessions;
     this.props = props;
     this.audit = audit;
   }
 
   @Override
   public void run(ApplicationArguments args) {
-    if (users.count() > 0) return;
-    String email = props.bootstrapAdmin() == null ? null : props.bootstrapAdmin().email();
-    if (email == null || email.isBlank()) {
-      log.warn("There are no users yet. Set AUTH_BOOTSTRAP_ADMIN_EMAIL (and optionally AUTH_BOOTSTRAP_ADMIN_PASSWORD) and restart to create the first admin.");
+    String configured = props.bootstrapAdmin() == null ? null : props.bootstrapAdmin().password();
+    boolean hasPassword = configured != null && !configured.isBlank();
+    var existing = users.findByEmail(UserService.ADMIN_LOGIN);
+    if (existing.isPresent()) {
+      var id = existing.get().id();
+      if (hasPassword && !users.passwordMatches(id, configured)) {
+        users.setPassword(id, configured);
+        sessions.revokeAll(id);
+        audit.record("system", "PASSWORD_CHANGED", id.toString(), "admin password applied from configuration");
+        log.info("Admin password updated from configuration");
+      }
       return;
     }
-    String password = props.bootstrapAdmin().password();
-    boolean generated = password == null || password.isBlank();
-    if (generated) {
+    String password = configured;
+    if (!hasPassword) {
       byte[] b = new byte[15];
       new SecureRandom().nextBytes(b);
       password = Base64.getUrlEncoder().withoutPadding().encodeToString(b) + "9";
     }
-    var id = users.create(new UserService.NewUser(email, null, null, "Administrator", null, password, "ACTIVE", true));
-    users.markEmailVerified(id);
-    audit.record("system", "USER_CREATED", id.toString(), "bootstrap super admin " + email);
-    if (generated) {
-      log.warn("\n==================================================\n First admin created\n   email:    {}\n   password: {}\n Change it after signing in.\n==================================================", email, password);
+    var id = users.create(new UserService.NewUser(UserService.ADMIN_LOGIN, null, null, "Administrator", null, password, "ACTIVE", true));
+    audit.record("system", "USER_CREATED", id.toString(), "built-in admin");
+    if (hasPassword) {
+      log.info("Built-in admin created");
     } else {
-      log.info("First admin created: {}", email);
+      log.warn("\n==================================================\n Admin created\n   username: admin\n   password: {}\n Set AUTH_ADMIN_PASSWORD to choose your own.\n==================================================", password);
     }
   }
 }

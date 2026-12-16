@@ -21,6 +21,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class UserService {
 
+  /** The built-in administrator signs in with this name instead of an email; its password comes from config. */
+  public static final String ADMIN_LOGIN = "admin";
+
   public static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
   public record NewUser(

@@ -17,7 +17,7 @@ public record AuthProperties(
 
   public record Mail(String from, int activationTtlHours, int resetTtlMinutes) {}
 
-  public record BootstrapAdmin(String email, String password) {}
+  public record BootstrapAdmin(String password) {}
 
   public record Mfa(String issuer) {}
 

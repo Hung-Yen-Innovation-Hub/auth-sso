@@ -64,7 +64,7 @@ public class TokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext
       if (u.locale() != null) c.claim("locale", u.locale());
       if (u.zoneinfo() != null) c.claim("zoneinfo", u.zoneinfo());
     }
-    if (scopes.contains("email")) {
+    if (scopes.contains("email") && u.email().contains("@")) { // the built-in admin has no email
       c.claim("email", u.email());
       c.claim("email_verified", u.emailVerified());
     }

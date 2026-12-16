@@ -88,6 +88,7 @@ public class AccountController {
   @PostMapping("/password")
   public String password(Authentication a, @RequestParam String current, @RequestParam String password, @RequestParam String confirm, RedirectAttributes ra) {
     UserAccount u = current(a);
+    if (u.email().equals(UserService.ADMIN_LOGIN)) throw new IllegalArgumentException("The admin password is set in the server configuration (AUTH_ADMIN_PASSWORD).");
     if (!users.passwordMatches(u.id(), current)) throw new IllegalArgumentException("Your current password is not correct.");
     if (!password.equals(confirm)) throw new IllegalArgumentException("The two new passwords do not match.");
     policy.check(password, u.email()).ifPresent(m -> { throw new IllegalArgumentException(m); });

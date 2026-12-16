@@ -115,7 +115,9 @@ public class AdminUserController {
       @RequestParam(required = false) String locale, @RequestParam(required = false) String zoneinfo, RedirectAttributes ra) {
     UserAccount u = target(id);
     String em = email.trim();
-    if (!UserService.EMAIL.matcher(em).matches()) throw new IllegalArgumentException("Enter a valid email address.");
+    boolean builtIn = u.email().equals(UserService.ADMIN_LOGIN);
+    if (builtIn && !em.equals(u.email())) throw new IllegalArgumentException("The built-in admin username cannot be changed.");
+    if (!builtIn && !UserService.EMAIL.matcher(em).matches()) throw new IllegalArgumentException("Enter a valid email address.");
     if (users.emailTaken(em, id)) throw new IllegalArgumentException("Another account already uses this email.");
     users.updateProfile(id, new UserService.ProfileUpdate(givenName, familyName, displayName, AccountController.phone(phone),
         AccountController.date(birthdate), locale, AccountController.zone(zoneinfo)));

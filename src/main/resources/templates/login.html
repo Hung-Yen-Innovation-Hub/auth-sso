@@ -51,7 +51,7 @@
                 <strong>Account temporarily locked.</strong> Too many attempts. Try again in a few minutes.
             </div>
             <div th:if="${param.error != null and locked == null}" class="alert alert-danger" role="alert">
-                Incorrect email or password.
+                Incorrect username or password.
             </div>
             <div th:if="${param.social != null}" class="alert alert-danger" role="alert" th:switch="${param.social[0]}">
                 <span th:case="'unverified'">Your Google email address is not verified, so it cannot be used to sign in.</span>
@@ -68,8 +68,8 @@
 
             <form method="post" th:action="@{/login}" action="/login" id="login-form">
                 <div class="field">
-                    <label for="username">Email</label>
-                    <input class="input" type="email" id="username" name="username" placeholder="you@example.com"
+                    <label for="username">Email or username</label>
+                    <input class="input" type="text" id="username" name="username" placeholder="you@example.com"
                            autocomplete="username" required autofocus>
                 </div>
 

@@ -10,6 +10,7 @@ Built on Spring Boot 3.5 / Spring Authorization Server, Java 21, Postgres.
 Only the database (and a mail catcher) run in Docker; the app runs with Gradle.
 
 ```bash
+cp .env.example .env   # then fill AUTH_ENCRYPTION_KEY and AUTH_ADMIN_PASSWORD
 docker compose up -d                                   # Postgres on :5432, Mailpit on :1025 (UI :8025)
 ./gradlew bootRun --args='--spring.profiles.active=dev'
 ```
@@ -18,12 +19,12 @@ Open <http://localhost:9000>.
 
 | What | Where |
 |---|---|
-| Admin console | <http://localhost:9000/admin/users> - `admin@example.com` / `Admin#12345678` |
+| Admin console | <http://localhost:9000/admin/users> - `admin` / your `AUTH_ADMIN_PASSWORD` |
 | SSO tester (try the real flow, see tokens) | <http://localhost:9000/dev/tester> |
 | Demo users | `alice@example.com` (editor), `bob@example.com` (viewer) - password `Passw0rd!demo` |
 | Emails (invites, resets) | <http://localhost:8025> |
 
-The `dev` profile seeds the admin, a demo app (`demo-spa`) with roles/permissions, and the demo users. **Dev only.**
+The `dev` profile seeds a demo app (`demo-spa`) with roles/permissions, and the demo users. **Dev only.**
 
 ## Connect an app
 
@@ -85,7 +86,7 @@ Behaviour:
 
 * Set `AUTH_ISSUER_URI` to the public **https** URL (it is the token `iss`), `AUTH_COOKIE_SECURE=true`.
 * Set `AUTH_ENCRYPTION_KEY` (`openssl rand -base64 32`), keep it secret and stable.
-* Set `AUTH_BOOTSTRAP_ADMIN_EMAIL` (and optionally `..._PASSWORD`; otherwise one is generated and logged once).
+* Set `AUTH_ADMIN_PASSWORD` for the built-in `admin` account (otherwise one is generated and logged once).
 * Configure SMTP: `AUTH_MAIL_HOST`, `AUTH_MAIL_PORT`, `AUTH_MAIL_USERNAME`, `AUTH_MAIL_PASSWORD`,
   `AUTH_MAIL_STARTTLS=true`, `AUTH_MAIL_FROM`.
 * Database: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`. Schema is managed by Liquibase.

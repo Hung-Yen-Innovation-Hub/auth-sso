@@ -46,7 +46,7 @@
         <h2>Profile</h2>
         <form method="post" th:action="@{/admin/users/{id}/profile(id=${user.id()})}">
             <div class="grid2">
-                <div class="field span2"><label>Email</label><input class="input" type="email" name="email" th:value="${user.email()}" required>
+                <div class="field span2"><label>Email</label><input class="input" type="text" name="email" th:value="${user.email()}" required>
                     <span class="muted" style="font-size:12.5px">Changing it marks the email unverified. The account id (token <code>sub</code>) never changes.</span></div>
                 <div class="field"><label>First name</label><input class="input" name="givenName" th:value="${user.givenName()}"></div>
                 <div class="field"><label>Last name</label><input class="input" name="familyName" th:value="${user.familyName()}"></div>

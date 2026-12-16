@@ -24,10 +24,10 @@ auth:
     reset-ttl-minutes: ${AUTH_RESET_TTL_MINUTES:60}
   mfa:
     issuer: ${AUTH_MFA_ISSUER:${AUTH_BRAND_NAME:Auth SSO}}   # name shown in the authenticator app
-  # Created on first start when there are no users. Leave password empty to have one generated and logged once.
+  # The built-in "admin" account. When set, this is its password (applied on every start).
+  # Empty = a password is generated and logged once, when the account is first created.
   bootstrap-admin:
-    email: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:}
-    password: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:}
+    password: ${AUTH_ADMIN_PASSWORD:}
   # "Continue with Google". Leave the client id/secret empty to hide the button.
   # Register this redirect URI in Google Cloud Console: <public-url>/login/oauth2/code/google
   google:

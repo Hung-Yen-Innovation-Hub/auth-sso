@@ -60,7 +60,7 @@ public class DevDataSeeder implements ApplicationRunner {
     users.markEmailVerified(alice);
     users.markEmailVerified(bob);
     rs.stream().filter(r -> r.name().equals("editor")).findFirst().ifPresent(r -> roles.assign(alice, r.id()));
-    users.findByEmail("admin@example.com").ifPresent(a ->
+    users.findByEmail(UserService.ADMIN_LOGIN).ifPresent(a ->
         rs.stream().filter(r -> r.name().equals("admin")).findFirst().ifPresent(r -> roles.assign(a.id(), r.id())));
     log.info("Dev data ready: app 'demo-spa' (try it at {}/dev/tester), users alice@example.com / bob@example.com, password {}", props.issuerUri(), DEMO_PASSWORD);
   }
