@@ -25,6 +25,13 @@ spec:
     spec:
       serviceAccountName: ${SERVICE_ACCOUNT}
       timeoutSeconds: 60
+      volumes:
+        - name: auth-secrets
+          secret:
+            secretName: ${SECRET_NAME}
+            items:
+              - key: latest
+                path: auth.json
       containers:
         - image: ${IMAGE}
           ports:
@@ -47,23 +54,16 @@ spec:
               value: '${GOOGLE_ALLOWED_DOMAINS}'
             - name: AUTH_BRAND_NAME
               value: ${BRAND_NAME}
-            # Secrets. Cloud Run reads "latest" when an instance starts, so a running instance keeps the
-            # old value. A release starts new instances.
-            - name: AUTH_ENCRYPTION_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: ${SECRET_ENCRYPTION_KEY}
-                  key: latest
-            - name: AUTH_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: ${SECRET_ADMIN_PASSWORD}
-                  key: latest
-            - name: GOOGLE_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: ${SECRET_GOOGLE_CLIENT_SECRET}
-                  key: latest
+            # The three secrets (AUTH_ENCRYPTION_KEY, AUTH_ADMIN_PASSWORD, GOOGLE_CLIENT_SECRET) are one JSON
+            # secret in Secret Manager, mounted as a file below. Spring reads it as a config file, and the
+            # placeholders in application.yaml find the keys in it, as they do for .env on a laptop. The import
+            # is not optional: a missing file stops the start. A running instance keeps the old values, and a
+            # release starts new instances.
+            - name: SPRING_CONFIG_IMPORT
+              value: 'file:/secrets/auth.json[.yaml]'
+          volumeMounts:
+            - name: auth-secrets
+              mountPath: /secrets
           resources:
             limits:
               cpu: '1'
