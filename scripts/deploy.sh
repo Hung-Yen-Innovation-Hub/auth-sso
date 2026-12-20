@@ -35,10 +35,13 @@ render() {
 }
 
 # The revision that serves 100% of traffic now. Prints nothing when the service does not exist yet.
-# Stops when the service exists but traffic is split, because a release must not guess.
+# A service whose first revision never became Ready has no traffic at all (status.traffic is empty). It serves
+# nothing, so a retry deploys as if it were new. Stops when the service has traffic but no revision holds 100%
+# of it, because a release must not guess.
 current_revision() {
   local json
   json=$(gcloud run services describe "$1" --region "$REGION" --project "$PROJECT_ID" --format=json 2>/dev/null) || return 0
+  jq -e '[.status.traffic[]?] | length == 0' <<<"$json" >/dev/null && return 0
   jq -er '[.status.traffic[]? | select(.percent == 100)][0].revisionName' <<<"$json" ||
     die "$1 exists but no revision has 100% of traffic; fix the traffic split by hand first"
 }
