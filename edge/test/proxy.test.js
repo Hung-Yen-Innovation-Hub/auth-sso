@@ -3,47 +3,46 @@ import { test } from 'node:test';
 import { proxyToAuth } from '../proxy.js';
 
 const ORIGIN = 'https://randomizer-prod-auth-abc-as.a.run.app';
-const options = (fetchImpl, extra = {}) => ({
+const options = (fetcher, extra = {}) => ({
   origin: ORIGIN,
   publicHost: 'auth.randomizer.game',
-  provider: { getToken: async () => 'google-id-token' },
-  fetchImpl,
+  fetcher,
   ...extra,
 });
 const recorder = (response = new Response('ok')) => {
   const calls = [];
-  const fetchImpl = async (url, init) => {
+  const fetcher = async (url, init) => {
     calls.push({ url, init });
     return response;
   };
-  return { calls, fetchImpl };
+  return { calls, fetcher };
 };
 
-test('sends the Google ID token in X-Serverless-Authorization and leaves Authorization alone', async () => {
-  const { calls, fetchImpl } = recorder();
+test('passes the request to the binding and leaves Authorization alone', async () => {
+  const { calls, fetcher } = recorder();
   const request = new Request('https://auth.randomizer.game/oauth2/token', {
     method: 'POST',
     headers: { Authorization: 'Basic Y2xpZW50OnNlY3JldA==', 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'grant_type=authorization_code&code=abc',
   });
-  await proxyToAuth(request, options(fetchImpl));
+  await proxyToAuth(request, options(fetcher));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, `${ORIGIN}/oauth2/token`);
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers.get('Authorization'), 'Basic Y2xpZW50OnNlY3JldA==');
-  assert.equal(calls[0].init.headers.get('X-Serverless-Authorization'), 'Bearer google-id-token');
+  assert.equal(calls[0].init.headers.get('X-Serverless-Authorization'), null);
   assert.equal(new TextDecoder().decode(calls[0].init.body), 'grant_type=authorization_code&code=abc');
 });
 
-test('replaces a client-sent X-Serverless-Authorization with its own', async () => {
-  const { calls, fetchImpl } = recorder();
+test('never forwards a client-sent X-Serverless-Authorization', async () => {
+  const { calls, fetcher } = recorder();
   const request = new Request('https://auth.randomizer.game/login', { headers: { 'X-Serverless-Authorization': 'Bearer forged' } });
-  await proxyToAuth(request, options(fetchImpl));
-  assert.equal(calls[0].init.headers.get('X-Serverless-Authorization'), 'Bearer google-id-token');
+  await proxyToAuth(request, options(fetcher));
+  assert.equal(calls[0].init.headers.get('X-Serverless-Authorization'), null);
 });
 
 test('sets the forwarding headers itself and drops the ones the client sent', async () => {
-  const { calls, fetchImpl } = recorder();
+  const { calls, fetcher } = recorder();
   const request = new Request('https://auth.randomizer.game/login', {
     headers: {
       'X-Forwarded-Host': 'evil.example',
@@ -57,7 +56,7 @@ test('sets the forwarding headers itself and drops the ones the client sent', as
       Cookie: 'AUTHSSO_SESSION=1',
     },
   });
-  await proxyToAuth(request, options(fetchImpl));
+  await proxyToAuth(request, options(fetcher));
   const sent = calls[0].init.headers;
   assert.equal(sent.get('X-Forwarded-Host'), 'auth.randomizer.game');
   assert.equal(sent.get('X-Forwarded-Proto'), 'https');
@@ -71,9 +70,9 @@ test('sets the forwarding headers itself and drops the ones the client sent', as
 });
 
 test('does not send a spoofed client IP when Cloudflare gives none', async () => {
-  const { calls, fetchImpl } = recorder();
+  const { calls, fetcher } = recorder();
   const request = new Request('https://auth.randomizer.game/login', { headers: { 'X-Forwarded-For': '6.6.6.6' } });
-  await proxyToAuth(request, options(fetchImpl));
+  await proxyToAuth(request, options(fetcher));
   assert.equal(calls[0].init.headers.get('X-Forwarded-For'), null);
 });
 
@@ -81,8 +80,8 @@ test('passes redirects, Location and every Set-Cookie through without following 
   const upstream = new Headers({ Location: 'https://auth.randomizer.game/login/oauth2/code/google?x=1' });
   upstream.append('Set-Cookie', 'AUTHSSO_SESSION=abc; Path=/; Secure; HttpOnly');
   upstream.append('Set-Cookie', 'other=1; Path=/');
-  const { calls, fetchImpl } = recorder(new Response(null, { status: 302, headers: upstream }));
-  const response = await proxyToAuth(new Request('https://auth.randomizer.game/oauth2/authorize?client_id=x'), options(fetchImpl));
+  const { calls, fetcher } = recorder(new Response(null, { status: 302, headers: upstream }));
+  const response = await proxyToAuth(new Request('https://auth.randomizer.game/oauth2/authorize?client_id=x'), options(fetcher));
   assert.equal(calls[0].init.redirect, 'manual');
   assert.equal(calls[0].url, `${ORIGIN}/oauth2/authorize?client_id=x`);
   assert.equal(response.status, 302);
@@ -92,8 +91,8 @@ test('passes redirects, Location and every Set-Cookie through without following 
 
 test('passes the origin status through, including its own 401 and 403', async () => {
   for (const status of [401, 403, 404, 500]) {
-    const { fetchImpl } = recorder(new Response('page', { status, headers: { 'Content-Type': 'text/html' } }));
-    const response = await proxyToAuth(new Request('https://auth.randomizer.game/admin/users'), options(fetchImpl));
+    const { fetcher } = recorder(new Response('page', { status, headers: { 'Content-Type': 'text/html' } }));
+    const response = await proxyToAuth(new Request('https://auth.randomizer.game/admin/users'), options(fetcher));
     assert.equal(response.status, status);
     assert.equal(await response.text(), 'page');
   }
@@ -101,8 +100,8 @@ test('passes the origin status through, including its own 401 and 403', async ()
 
 for (const path of ['/actuator', '/actuator/health', '/actuator/health/liveness', '/dev/tester', '/dev', '/%61ctuator/health', '/Actuator/Health', '/actuator%2Fhealth', '//dev/tester', '/dev%2ftester']) {
   test(`answers 404 for ${path} without calling the origin`, async () => {
-    const { calls, fetchImpl } = recorder();
-    const response = await proxyToAuth(new Request(`https://auth.randomizer.game${path}`), options(fetchImpl));
+    const { calls, fetcher } = recorder();
+    const response = await proxyToAuth(new Request(`https://auth.randomizer.game${path}`), options(fetcher));
     assert.equal(response.status, 404);
     assert.equal(calls.length, 0);
   });
@@ -110,31 +109,27 @@ for (const path of ['/actuator', '/actuator/health', '/actuator/health/liveness'
 
 test('does not block paths that only start with the same letters', async () => {
   for (const path of ['/device', '/developers', '/actuators-are-fun', '/.well-known/openid-configuration', '/oauth2/jwks']) {
-    const { calls, fetchImpl } = recorder();
-    const response = await proxyToAuth(new Request(`https://auth.randomizer.game${path}`), options(fetchImpl));
+    const { calls, fetcher } = recorder();
+    const response = await proxyToAuth(new Request(`https://auth.randomizer.game${path}`), options(fetcher));
     assert.equal(response.status, 200, path);
     assert.equal(calls.length, 1, path);
   }
 });
 
 test('answers 400 for a path that cannot be decoded, without calling the origin', async () => {
-  const { calls, fetchImpl } = recorder();
-  const response = await proxyToAuth(new Request('https://auth.randomizer.game/%E0%A4%A'), options(fetchImpl));
+  const { calls, fetcher } = recorder();
+  const response = await proxyToAuth(new Request('https://auth.randomizer.game/%E0%A4%A'), options(fetcher));
   assert.equal(response.status, 400);
   assert.equal(calls.length, 0);
 });
 
-test('answers 502 when the token cannot be made, and never shows why', async () => {
-  const { calls, fetchImpl } = recorder();
-  const provider = {
-    getToken: async () => {
-      throw new Error('id_token_exchange_failed');
-    },
+test('answers 502 when the binding cannot get a token, and never shows why', async () => {
+  const fetcher = async () => {
+    throw new Error('gcp_exchange_denied');
   };
-  const response = await proxyToAuth(new Request('https://auth.randomizer.game/login'), options(fetchImpl, { provider }));
+  const response = await proxyToAuth(new Request('https://auth.randomizer.game/login'), options(fetcher));
   assert.equal(response.status, 502);
   assert.equal(await response.text(), 'Bad gateway');
-  assert.equal(calls.length, 0);
 });
 
 test('answers 504 on a timeout and 502 on any other failure', async () => {
