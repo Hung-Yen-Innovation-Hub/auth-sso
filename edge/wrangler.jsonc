@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "auth-sso-edge",
+  "main": "./worker.js",
+  "compatibility_date": "2026-11-16",
+  // Terraform owns the domain (auth.randomizer.game) and these two settings. Do not add routes or
+  // custom domains here, and keep both off: the workers.dev address and previews would be a second
+  // public way in to production auth that Cloudflare Access does not cover.
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true,
+  "vars": {
+    // The Cloud Run URL of auth-sso (no trailing slash). It is also the audience of the ID token.
+    // Get it with: gcloud run services describe randomizer-prod-auth --region <region> --format 'value(status.url)'
+    "ORIGIN": "",
+    // The host that browsers use. It becomes X-Forwarded-Host, and so the issuer and redirect URLs.
+    "PUBLIC_HOST": "auth.randomizer.game"
+  }
+  // The service account key is the secret EDGE_SA_KEY: wrangler secret put EDGE_SA_KEY
+}

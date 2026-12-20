@@ -92,6 +92,26 @@ Behaviour:
 * Database: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`. Schema is managed by Liquibase.
 * Run behind a TLS-terminating reverse proxy that sets `X-Forwarded-*`.
 
+## Deploy to Google Cloud
+
+Production runs as the private Cloud Run service `randomizer-prod-auth`, behind a Cloudflare Worker at `https://auth.randomizer.game`. The infrastructure (database, secrets, accounts, domain, Access, rate limit) is in the `terraform` repository. Its runbook `docs/runbooks/auth-sso.md` has the rollout order, the manual steps and the checks: read it before the first release.
+
+| What | Where |
+|---|---|
+| Image | `Dockerfile` (JDK 25, non-root, port 9000) |
+| Service definition | `deploy/service.yaml`, names in `deploy/prod.env` (check them against `terraform output auth_release_inputs`) |
+| Release | Push a `v*` tag on `main`. `.github/workflows/release.yml` builds the image, then `scripts/deploy.sh release` deploys it without traffic and moves traffic after the startup probe passes. The environment `prod` needs a reviewer and the variables `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT` and `GCP_IMAGE_REPOSITORY` |
+| Cloudflare Worker | `edge/`. A person runs `npm ci && npx wrangler deploy` from `edge/`. CI has no Cloudflare token on purpose |
+
+How it differs from local development:
+
+* **Database login without a password.** `SPRING_DATASOURCE_URL` uses the Cloud SQL Java connector with IAM login (`enableIamAuth=true`, private IP). The runtime service account is the database owner, and Liquibase migrates at startup. Local development keeps the plain JDBC URL.
+* **One instance, scale to zero** (`maxScale 1`), because sessions are in memory (see Known limits). The first login after idle pays the JVM start.
+* **The Worker is the only caller.** It puts a Google ID token in `X-Serverless-Authorization`, leaves `Authorization` alone (the token endpoint reads the client secret from it), sets `X-Forwarded-*` itself, and answers `404` for `/actuator/*` and `/dev/*`.
+* **Keep `AUTH_ISSUER_URI` fixed** after the first real sign-in: it is the token `iss`.
+* No `dev` profile in production: `/dev/tester` and the demo data exist only there.
+* Sign-up is Google only for now, because SMTP is not set. Without SMTP the admin UI shows the invite and reset links.
+
 ## Known limits
 
 * Browser sessions are in memory: restarting the service signs people out of the portal (apps keep working until

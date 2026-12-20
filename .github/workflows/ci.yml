@@ -1,0 +1,80 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - run: ./gradlew --no-daemon test
+  edge:
+    # The Cloudflare Worker in edge/. Wrangler checks that the config and the code bundle.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: edge
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: edge/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker"
+  deploy-files:
+    # The release files must render, and the service must stay private.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Render the service YAML
+        env:
+          TAG: v0.0.0
+          IMAGE: europe-docker.pkg.dev/project/repository/auth-sso@sha256:0000000000000000000000000000000000000000000000000000000000000000
+        run: |
+          set -euo pipefail
+          scripts/deploy.sh render "$RUNNER_TEMP/rendered"
+          python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$RUNNER_TEMP/rendered/service.yaml"
+      - name: The service is never public
+        run: |
+          if grep -rniE 'allUsers|allow-unauthenticated' deploy scripts/deploy.sh .github/workflows/release.yml | grep -v 'never grant allUsers'; then
+            echo "::error::a deploy file mentions public access"; exit 1
+          fi
+  # One result for the release gate and branch protection. It passes only when every job passed.
+  test:
+    needs: [unit, edge, deploy-files, image]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false"
+  image:
+    # Build the image, so a broken Dockerfile shows up before a release.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: docker build --platform linux/amd64 --tag auth-sso:ci .
