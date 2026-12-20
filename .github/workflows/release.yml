@@ -1,0 +1,95 @@
+name: Release
+# A v* tag deploys that commit to production: build the image, deploy without traffic, check the startup
+# probe, then shift traffic. Jobs: "gate" (tag is on main, CI passed), then "release", which waits for a reviewer
+# on the environment "prod". Restrict "prod" to v* tags and add a reviewer. The Cloudflare Worker (edge/) is
+# not released here: a person runs `wrangler deploy` (see docs/runbooks/auth-sso.md in the terraform repo).
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-prod
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Check the tag and CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only a commit that is on main can be released. Compare main with the tagged commit:
+          # "identical" or "behind" means main contains it.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          case "$status" in identical|behind) ;; *) echo "::error::$GITHUB_SHA is not on main (status: $status)"; exit 1 ;; esac
+          # The commit must have passed CI. A tag is often pushed right after the merge, so wait for CI to finish.
+          # In ci.yml the job "test" needs all the others, so it passes only when all of them passed.
+          for attempt in $(seq 1 180); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" --jq '[.check_runs[] | select(.name == "test")]')
+            total=$(jq length <<<"$runs")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then break; fi
+            echo "CI has not finished ($pending of $total runs pending). Waiting 10s (attempt $attempt of 180)."
+            sleep 10
+          done
+          failed=$(jq '[.[] | select(.conclusion != "success")] | length' <<<"$runs")
+          if [ "$total" -eq 0 ] || [ "$pending" -ne 0 ] || [ "$failed" -ne 0 ]; then
+            echo "::error::CI did not pass for $GITHUB_SHA (runs: $total, pending: $pending, not successful: $failed)."
+            exit 1
+          fi
+  release:
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: prod
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REPOSITORY: ${{ vars.GCP_IMAGE_REPOSITORY }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check inputs
+        env:
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+        run: test -n "$PROVIDER" && test -n "$ACCOUNT" && test -n "$REPOSITORY"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+        with:
+          version: 594.0.1
+      - name: Build the image for this commit
+        id: image
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "${REPOSITORY%%/*}" --quiet
+          IMAGE="$REPOSITORY/auth-sso:$GITHUB_SHA"
+          # A rerun for the same tag reuses the pushed image, so every retry deploys the same digest.
+          if ! gcloud artifacts docker images describe "$IMAGE" >/dev/null 2>&1; then
+            docker build --platform linux/amd64 \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --tag "$IMAGE" .
+            docker push "$IMAGE"
+          fi
+          DIGEST=$(gcloud artifacts docker images describe "$IMAGE" --format='value(image_summary.fully_qualified_digest)')
+          docker pull --quiet "$DIGEST"
+          revision=$(docker image inspect "$DIGEST" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
+          test "$revision" = "$GITHUB_SHA"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: Release
+        env:
+          IMAGE: ${{ steps.image.outputs.digest }}
+        run: scripts/deploy.sh release

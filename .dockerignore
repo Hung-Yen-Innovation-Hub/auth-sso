@@ -1,0 +1,11 @@
+.git
+.gradle
+build
+.env
+.idea
+e2e
+edge
+deploy
+.github
+*.md
+docker-compose.yml

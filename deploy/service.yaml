@@ -1,0 +1,78 @@
+# Cloud Run service: auth-sso. Rendered by scripts/deploy.sh, which fills the ${...} markers.
+# `gcloud run services replace` overwrites the whole service, so this file is the only way to change it.
+# The service is private: never grant allUsers. Cloud Run checks a Google ID token on every request, and
+# Terraform grants run.invoker to the Cloudflare Worker's service account only.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ${SERVICE}
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+spec:
+  template:
+    metadata:
+      # One revision per release. The name must start with the service name.
+      name: ${SERVICE}-${REVISION_SUFFIX}
+      annotations:
+        # Browser sessions are in memory (README, Known limits), so never more than one instance.
+        # It scales to zero: the first login after idle pays the JVM start.
+        autoscaling.knative.dev/minScale: '0'
+        autoscaling.knative.dev/maxScale: '1'
+        run.googleapis.com/startup-cpu-boost: 'true'
+        # Direct VPC egress: reaches Cloud SQL on its private IP without a connector.
+        run.googleapis.com/network-interfaces: '[{"network":"${NETWORK}","subnetwork":"${SUBNETWORK}"}]'
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+    spec:
+      serviceAccountName: ${SERVICE_ACCOUNT}
+      timeoutSeconds: 60
+      volumes:
+        - name: auth-secrets
+          secret:
+            secretName: ${SECRET_NAME}
+            items:
+              - key: latest
+                path: auth.json
+      containers:
+        - image: ${IMAGE}
+          ports:
+            - containerPort: 9000
+          env:
+            - name: AUTH_ISSUER_URI
+              value: ${ISSUER_URI}
+            - name: AUTH_COOKIE_SECURE
+              value: 'true'
+            # IAM database login through the Cloud SQL Java connector: no database password. The password
+            # property must not be empty for the driver, and the connector ignores it (application.yaml
+            # supplies a default). sslmode=disable because the connector already encrypts the connection.
+            - name: SPRING_DATASOURCE_URL
+              value: 'jdbc:postgresql:///${DB_NAME}?cloudSqlInstance=${DB_CONNECTION_NAME}&socketFactory=com.google.cloud.sql.postgres.SocketFactory&enableIamAuth=true&ipTypes=PRIVATE&sslmode=disable'
+            - name: SPRING_DATASOURCE_USERNAME
+              value: ${DB_USER}
+            - name: GOOGLE_CLIENT_ID
+              value: '${GOOGLE_CLIENT_ID}'
+            - name: AUTH_GOOGLE_ALLOWED_DOMAINS
+              value: '${GOOGLE_ALLOWED_DOMAINS}'
+            - name: AUTH_BRAND_NAME
+              value: ${BRAND_NAME}
+            # The three secrets (AUTH_ENCRYPTION_KEY, AUTH_ADMIN_PASSWORD, GOOGLE_CLIENT_SECRET) are one JSON
+            # secret in Secret Manager, mounted as a file below. Spring reads it as a config file, and the
+            # placeholders in application.yaml find the keys in it, as they do for .env on a laptop. The import
+            # is not optional: a missing file stops the start. A running instance keeps the old values, and a
+            # release starts new instances.
+            - name: SPRING_CONFIG_IMPORT
+              value: 'file:/secrets/auth.json[.yaml]'
+          volumeMounts:
+            - name: auth-secrets
+              mountPath: /secrets
+          resources:
+            limits:
+              cpu: '1'
+              memory: 1Gi
+          # A cold start runs the JVM and the Liquibase migration: allow up to 3 minutes.
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+            timeoutSeconds: 3
+            periodSeconds: 5
+            failureThreshold: 36
+${TRAFFIC}

@@ -26,6 +26,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-liquibase'
     runtimeOnly 'org.postgresql:postgresql'
+    // Cloud SQL connector with IAM database login. Used only when SPRING_DATASOURCE_URL asks for it
+    // (deploy/service.yaml); local development keeps the plain JDBC URL.
+    runtimeOnly 'com.google.cloud.sql:postgres-socket-factory:1.31.3'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
@@ -33,6 +36,9 @@ dependencies {
 }
 
 tasks.named('test') { useJUnitPlatform() }
+
+// A fixed name, so the Dockerfile does not depend on the version.
+tasks.named('bootJar') { archiveFileName = 'app.jar' }
 
 // Java 25: smaller object headers (less heap, less GC work). Also set in scripts/run-aot.sh.
 tasks.named('bootRun') { jvmArgs '-XX:+UseCompactObjectHeaders' }
