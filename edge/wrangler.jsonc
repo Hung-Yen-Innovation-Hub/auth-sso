@@ -12,7 +12,7 @@
   "vars": {
     // The Cloud Run URL of auth-sso (no trailing slash). It is also the audience of the ID token.
     // Get it with: gcloud run services describe randomizer-prod-auth --region <region> --format 'value(status.url)'
-    "ORIGIN": "",
+    "ORIGIN": "https://randomizer-prod-auth-fovpalnsha-as.a.run.app",
     // The host that browsers use. It becomes X-Forwarded-Host, and so the issuer and redirect URLs.
     "PUBLIC_HOST": "auth.randomizer.game"
   },
@@ -27,7 +27,7 @@
       "provider": "gcp",
       "workload_identity_provider": "projects/32317259327/locations/global/workloadIdentityPools/randomizer-prod-edge/providers/cloudflare",
       "service_account": "randomizer-prod-auth-edge@hyi-randomizer-prod.iam.gserviceaccount.com",
-      "target_url": ""
+      "target_url": "https://randomizer-prod-auth-fovpalnsha-as.a.run.app"
     }
   ]
 }
