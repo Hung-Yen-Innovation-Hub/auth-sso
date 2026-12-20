@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ENV_FILE=${ENV_FILE:-deploy/prod.env}
 OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
-MARKERS='${IMAGE} ${REVISION_SUFFIX} ${TRAFFIC} ${PROJECT_ID} ${REGION} ${SERVICE} ${SERVICE_ACCOUNT} ${DB_USER} ${DB_CONNECTION_NAME} ${DB_NAME} ${SECRET_NAME} ${NETWORK} ${SUBNETWORK} ${ISSUER_URI} ${GOOGLE_CLIENT_ID} ${GOOGLE_ALLOWED_DOMAINS} ${BRAND_NAME}'
+MARKERS='${IMAGE} ${REVISION_SUFFIX} ${TRAFFIC} ${PROJECT_ID} ${REGION} ${SERVICE} ${SERVICE_ACCOUNT} ${DB_USER} ${DB_CONNECTION_NAME} ${DB_NAME} ${SECRET_NAME} ${NETWORK} ${SUBNETWORK} ${ISSUER_URI} ${GOOGLE_ALLOWED_DOMAINS} ${BRAND_NAME}'
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -26,8 +26,7 @@ load_env() {
   export IMAGE REVISION_SUFFIX
 }
 
-# render OUT TRAFFIC_BLOCK. Markers that stay empty on purpose: GOOGLE_ALLOWED_DOMAINS (no limit on
-# sign-up) and, only when rendering for a check, GOOGLE_CLIENT_ID.
+# render OUT TRAFFIC_BLOCK. GOOGLE_ALLOWED_DOMAINS may stay empty on purpose (no limit on sign-up).
 render() {
   TRAFFIC=$2 envsubst "$MARKERS" <deploy/service.yaml >"$1"
   if grep -nE '\$\{[A-Z_]+\}' "$1"; then die "unfilled marker in $1"; fi
@@ -55,7 +54,6 @@ traffic_block() { # traffic_block PREVIOUS_REVISION
 
 release() {
   load_env
-  [[ -n ${GOOGLE_CLIENT_ID:-} ]] || die "GOOGLE_CLIENT_ID in $ENV_FILE is empty: make the Google OAuth client first"
 
   local previous
   previous=$(current_revision "$SERVICE")

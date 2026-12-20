@@ -48,13 +48,11 @@ spec:
               value: 'jdbc:postgresql:///${DB_NAME}?cloudSqlInstance=${DB_CONNECTION_NAME}&socketFactory=com.google.cloud.sql.postgres.SocketFactory&enableIamAuth=true&ipTypes=PRIVATE&sslmode=disable'
             - name: SPRING_DATASOURCE_USERNAME
               value: ${DB_USER}
-            - name: GOOGLE_CLIENT_ID
-              value: '${GOOGLE_CLIENT_ID}'
             - name: AUTH_GOOGLE_ALLOWED_DOMAINS
               value: '${GOOGLE_ALLOWED_DOMAINS}'
             - name: AUTH_BRAND_NAME
               value: ${BRAND_NAME}
-            # The three secrets (AUTH_ENCRYPTION_KEY, AUTH_ADMIN_PASSWORD, GOOGLE_CLIENT_SECRET) are one JSON
+            # The four values (AUTH_ENCRYPTION_KEY, AUTH_ADMIN_PASSWORD, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) are one JSON
             # secret in Secret Manager, mounted as a file below. Spring reads it as a config file, and the
             # placeholders in application.yaml find the keys in it, as they do for .env on a laptop. The import
             # is not optional: a missing file stops the start. A running instance keeps the old values, and a
