@@ -15,6 +15,19 @@
     "ORIGIN": "",
     // The host that browsers use. It becomes X-Forwarded-Host, and so the issuer and redirect URLs.
     "PUBLIC_HOST": "auth.randomizer.game"
-  }
-  // The service account key is the secret EDGE_SA_KEY: wrangler secret put EDGE_SA_KEY
+  },
+  // The Worker has no key. This binding trades a token that Cloudflare signs for the Worker for a Google
+  // ID token of the edge account, and adds it to every request as X-Serverless-Authorization. The
+  // provider and the account are outputs of the terraform stack workloads/randomizer
+  // (auth_edge_workload_identity_provider, auth_edge_service_account). target_url must be the plain
+  // *.run.app URL of the service (no path, no trailing slash): the same value as vars.ORIGIN.
+  "federated_credentials": [
+    {
+      "binding": "AUTH",
+      "provider": "gcp",
+      "workload_identity_provider": "projects/32317259327/locations/global/workloadIdentityPools/randomizer-prod-auth-edge/providers/cloudflare",
+      "service_account": "randomizer-prod-auth-edge@hyi-randomizer-prod.iam.gserviceaccount.com",
+      "target_url": ""
+    }
+  ]
 }

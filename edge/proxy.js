@@ -1,7 +1,8 @@
-// Forwards every request to the private auth-sso Cloud Run service. The Worker proves its identity
-// to Cloud Run with a Google ID token in X-Serverless-Authorization. Authorization is not touched:
-// auth-sso reads the OAuth client secret from it at /oauth2/token (client_secret_basic), and Cloud
-// Run removes X-Serverless-Authorization before the request reaches the service.
+// Forwards every request to the private auth-sso Cloud Run service through a Cloudflare federated
+// credential binding. The binding proves the Worker's identity to Cloud Run: it adds a Google ID
+// token in X-Serverless-Authorization and drops any such header the Worker sets. Authorization is
+// not touched: auth-sso reads the OAuth client secret from it at /oauth2/token (client_secret_basic),
+// and Cloud Run removes X-Serverless-Authorization before the request reaches the service.
 const TIMEOUT_MS = 30_000;
 
 // Never taken from the browser. The Worker sets the forwarding headers itself, because auth-sso builds
@@ -36,8 +37,8 @@ function isBlocked(pathname) {
   return BLOCKED_PREFIXES.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`));
 }
 
-export async function proxyToAuth(request, { origin, publicHost, provider, fetchImpl }) {
-  const send = fetchImpl ?? ((...args) => fetch(...args));
+// fetcher is the binding's fetch (env.AUTH.fetch). It only reaches the one service of target_url.
+export async function proxyToAuth(request, { origin, publicHost, fetcher }) {
   const incoming = new URL(request.url);
 
   const blocked = isBlocked(incoming.pathname);
@@ -58,8 +59,7 @@ export async function proxyToAuth(request, { origin, publicHost, provider, fetch
   const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer();
 
   try {
-    headers.set('X-Serverless-Authorization', `Bearer ${await provider.getToken()}`);
-    const response = await send(target, {
+    const response = await fetcher(target, {
       method: request.method,
       headers,
       body,
