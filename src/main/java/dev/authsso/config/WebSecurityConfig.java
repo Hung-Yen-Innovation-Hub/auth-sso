@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
+import dev.authsso.security.SocialLoginFailureHandler;
 import dev.authsso.security.SocialLoginSuccessHandler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -35,7 +36,7 @@ public class WebSecurityConfig {
   @Bean
   @Order(2)
   public SecurityFilterChain defaultChain(HttpSecurity http, LoginSuccessHandler success, LoginFailureHandler failure, UserService users,
-      ObjectProvider<ClientRegistrationRepository> social, SocialLoginSuccessHandler socialSuccess) throws Exception {
+      ObjectProvider<ClientRegistrationRepository> social, SocialLoginSuccessHandler socialSuccess, SocialLoginFailureHandler socialFailure) throws Exception {
     http.authorizeHttpRequests(a -> a
             .requestMatchers("/assets/**", "/favicon.ico", "/error", "/login", "/mfa", "/activate", "/forgot-password",
                 "/reset-password", "/actuator/health", "/actuator/health/**", "/dev/**", "/oauth2/authorization/**", "/login/oauth2/code/**")
@@ -46,8 +47,7 @@ public class WebSecurityConfig {
         .logout(l -> l.logoutSuccessUrl("/login?logout"))
         .addFilterAfter(new ActiveAccountFilter(users), AnonymousAuthenticationFilter.class);
     if (social.getIfAvailable() != null) { // "Continue with Google" is configured
-      http.oauth2Login(o -> o.loginPage("/login").successHandler(socialSuccess)
-          .failureHandler((req, res, ex) -> res.sendRedirect(req.getContextPath() + "/login?social=failed")));
+      http.oauth2Login(o -> o.loginPage("/login").successHandler(socialSuccess).failureHandler(socialFailure));
     }
     return http.build();
   }

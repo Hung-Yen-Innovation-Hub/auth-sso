@@ -120,4 +120,31 @@ loc, _ = authorize(op, idp_hint="google"); ok(loc.startswith(redirect + "?") and
 for hint in ["github", "", "//evil.test", ["google", "google"]]:
     loc, _ = authorize(client()[0], idp_hint=hint); ok(loc.endswith("/login"), "idp_hint=%r falls back to the login page" % (hint,))
 
+# M. a failed Google sign-in goes back to the app that sent an idp_hint
+def cancel(): req(client()[0], "GET", MOCK + "/cancel")
+def denied(loc, state=["st&1 =x"]): return loc.startswith(redirect + "?") and query(loc) == ({"error": ["access_denied"], "state": state} if state else {"error": ["access_denied"]})
+
+cancel(); op, _ = client(); authorize(op, idp_hint="google"); loc = google(op)[1]["Location"]
+ok(denied(loc), "cancel at Google returns to the app with access_denied and state (%s)" % loc)
+idp("newbie@gmail.test", "g-new-1"); loc = google(op)[1]["Location"]
+ok(loc.endswith("/account"), "... and the app's request is finished: a later sign-in does not resume it (%s)" % loc)
+cancel(); op, _ = client(); authorize(op, idp_hint="google", state=[]); loc = google(op)[1]["Location"]
+ok(denied(loc, None), "no state in, no state out (%s)" % loc)
+
+idp("unv2@gmail.test", "g-unv2", verified=0); op, _ = client(); authorize(op, idp_hint="google"); loc = google(op)[1]["Location"]
+ok(denied(loc), "unverified email returns to the app too")
+loc, _ = authorize(op); ok(loc.endswith("/login"), "... and leaves no session behind")
+sql("update app_user set status='INACTIVE' where email='newbie@gmail.test'")
+idp("newbie@gmail.test", "g-new-1"); op, _ = client(); authorize(op, idp_hint="google"); loc = google(op)[1]["Location"]
+ok(denied(loc), "disabled account returns to the app too")
+sql("update app_user set status='ACTIVE' where email='newbie@gmail.test'")
+
+cancel(); op, _ = client(); authorize(op); loc = google(op)[1]["Location"]
+ok(loc.endswith("/login?social=failed"), "without idp_hint a cancel stays on our login page")
+# Neither of these requests had its redirect_uri checked when it was saved: never follow it.
+evil = urllib.parse.urlencode(dict(response_type="code", client_id="demo-spa", redirect_uri="https://evil.test/", state="s", idp_hint="google"))
+for path in ["/account?" + evil, "/oauth2/authorize?request_uri=x&" + evil]:
+    op, _ = client(); st, h, b = req(op, "GET", path); assert st == 302, (path, st); loc = google(op)[1]["Location"]
+    ok(loc.endswith("/login?social=failed"), "no open redirect through %s (%s)" % (path.split("&")[0], loc))
+
 print("ALL OK")
