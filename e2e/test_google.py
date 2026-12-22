@@ -99,4 +99,25 @@ st, h, b = req(adm, "GET", "/admin/audit?q=google"); ok("LOGIN_SUCCESS" in b, "a
 
 # K. password login still fine alongside
 op, _ = client(); st, h, b = req(op, "GET", "/login"); st, h, b2 = req(op, "POST", "/login", {"username": "alice@example.com", "password": "Passw0rd!demo", "_csrf": csrf(b)}); ok(st == 302 and not h["Location"].endswith("error"), "password login still works")
+# L. idp_hint=google: the app skips our login page
+def authorize(op, **extra):
+    """An app sends the browser to us; returns (Location of the answer, PKCE verifier)."""
+    v, c = pkce(); params = dict(response_type="code", client_id="demo-spa", redirect_uri=redirect, scope="openid profile email", state="st&1 =x", nonce="n", code_challenge=c, code_challenge_method="S256")
+    params.update(extra); st, h, b = req(op, "GET", "/oauth2/authorize?" + urllib.parse.urlencode(params, doseq=True))
+    assert st == 302, (st, b[:300]); return h["Location"], v
+def follow(op, loc):
+    st, h, b = req(op, "GET", loc); assert st == 302, (loc, st, b[:300]); return h["Location"]
+def query(loc): return urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)
+GOOGLE = "/oauth2/authorization/google"
+
+idp("newbie@gmail.test", "g-new-1"); op, _ = client(); loc, v = authorize(op, idp_hint="google")
+ok(loc.endswith(GOOGLE), "idp_hint=google goes straight to Google (%s)" % loc)
+loc = google(op)[1]["Location"]; loc = follow(op, loc)
+ok(loc.startswith(redirect + "?") and query(loc)["state"] == ["st&1 =x"], "... and the app gets its code and state")
+st, h, b = token(op, grant_type="authorization_code", code=query(loc)["code"][0], redirect_uri=redirect, client_id="demo-spa", code_verifier=v)
+ok(st == 200 and jwt(json.loads(b)["access_token"])["sub"] == newbie, "... which it can swap for tokens")
+loc, _ = authorize(op, idp_hint="google"); ok(loc.startswith(redirect + "?") and "code" in query(loc), "a person who is signed in is not sent to Google again")
+for hint in ["github", "", "//evil.test", ["google", "google"]]:
+    loc, _ = authorize(client()[0], idp_hint=hint); ok(loc.endswith("/login"), "idp_hint=%r falls back to the login page" % (hint,))
+
 print("ALL OK")
