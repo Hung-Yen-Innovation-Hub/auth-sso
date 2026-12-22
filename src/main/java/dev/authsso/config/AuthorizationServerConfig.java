@@ -2,6 +2,8 @@ package dev.authsso.config;
 
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import dev.authsso.security.IdpHintEntryPoint;
+import dev.authsso.security.SelectAccountFilter;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.UUID;
@@ -31,7 +33,7 @@ import org.springframework.security.oauth2.server.authorization.client.JdbcRegis
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.web.filter.CorsFilter;
@@ -42,7 +44,7 @@ public class AuthorizationServerConfig {
   @Bean
   @Order(Ordered.HIGHEST_PRECEDENCE)
   public SecurityFilterChain authorizationServerChain(
-      HttpSecurity http, RegisteredClientRepository clients) throws Exception {
+      HttpSecurity http, RegisteredClientRepository clients, IdpHintEntryPoint entryPoint) throws Exception {
     http.oauth2AuthorizationServer(server -> {
           http.securityMatcher(server.getEndpointsMatcher()); // this chain serves only the protocol endpoints
           server
@@ -53,12 +55,14 @@ public class AuthorizationServerConfig {
                   .authenticationConverter(new PublicClientRefreshTokenAuthenticationConverter())
                   .authenticationProvider(new PublicClientRefreshTokenAuthenticationProvider(clients)));
         })
+        // After the library has checked the request (a bad one signs nobody out), before it is saved for the login.
+        .addFilterAfter(new SelectAccountFilter(), AbstractPreAuthenticatedProcessingFilter.class)
         .authorizeHttpRequests(a -> a.anyRequest().authenticated())
         .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults())) // for /userinfo
         .exceptionHandling(ex -> {
           MediaTypeRequestMatcher html = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
           html.setIgnoredMediaTypes(Collections.singleton(MediaType.ALL));
-          ex.defaultAuthenticationEntryPointFor(new LoginUrlAuthenticationEntryPoint("/login"), html);
+          ex.defaultAuthenticationEntryPointFor(entryPoint, html);
         });
     return http.build();
   }

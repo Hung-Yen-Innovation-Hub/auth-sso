@@ -37,12 +37,15 @@ public class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
   private final LoginSuccessHandler login;
   private final DbUserDetailsService details;
   private final AuditService audit;
+  private final SocialLoginFailureHandler failure;
 
-  public SocialLoginSuccessHandler(SocialAccountService accounts, LoginSuccessHandler login, DbUserDetailsService details, AuditService audit) {
+  public SocialLoginSuccessHandler(SocialAccountService accounts, LoginSuccessHandler login, DbUserDetailsService details, AuditService audit,
+      SocialLoginFailureHandler failure) {
     this.accounts = accounts;
     this.login = login;
     this.details = details;
     this.audit = audit;
+    this.failure = failure;
   }
 
   @Override
@@ -81,6 +84,6 @@ public class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
   private void reject(HttpServletRequest req, HttpServletResponse res, String reason, String email) throws IOException {
     login.signOut(req, res);
     audit.record(null, "LOGIN_FAILURE", email, "social sign-in refused: " + reason);
-    res.sendRedirect(req.getContextPath() + "/login?social=" + reason);
+    failure.fail(req, res, reason);
   }
 }
