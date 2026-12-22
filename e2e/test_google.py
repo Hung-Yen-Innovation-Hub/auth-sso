@@ -147,4 +147,39 @@ for path in ["/account?" + evil, "/oauth2/authorize?request_uri=x&" + evil]:
     op, _ = client(); st, h, b = req(op, "GET", path); assert st == 302, (path, st); loc = google(op)[1]["Location"]
     ok(loc.endswith("/login?social=failed"), "no open redirect through %s (%s)" % (path.split("&")[0], loc))
 
+# N. prompt=select_account: ask who is there, once, even when somebody is signed in
+def google_prompt(op): return query(follow(op, GOOGLE)).get("prompt")
+
+idp("newbie@gmail.test", "g-new-1"); op, _ = client(); google(op)
+ok(req(op, "GET", "/account")[0] == 200, "newbie is signed in")
+idp("bob@example.com", "g-bob-1"); loc, v = authorize(op, idp_hint="google", prompt="select_account")
+ok(loc.endswith(GOOGLE), "select_account goes to Google although newbie is signed in (%s)" % loc)
+ok(google_prompt(op) == ["select_account"], "Google is told to show its account chooser")
+st, h, b = req(op, "GET", "/account"); ok(st == 302, "newbie's session is gone")
+op, _ = client(); google(op); loc, v = authorize(op, idp_hint="google", prompt="select_account")
+loc = follow(op, google(op)[1]["Location"])
+ok(loc.startswith(redirect + "?") and query(loc)["state"] == ["st&1 =x"], "after Google the app gets its code: nobody is asked twice (%s)" % loc)
+st, h, b = token(op, grant_type="authorization_code", code=query(loc)["code"][0], redirect_uri=redirect, client_id="demo-spa", code_verifier=v)
+ok(jwt(json.loads(b)["access_token"])["sub"] == bob, "... for the person who was chosen")
+loc, _ = authorize(op, idp_hint="google", prompt="select_account"); ok(loc.endswith(GOOGLE), "the next login asks again")
+cancel(); ok(denied(google(op)[1]["Location"]), "cancel at the chooser returns to the app")
+
+idp("bob@example.com", "g-bob-1"); op, _ = client(); authorize(op, idp_hint="google")
+ok(google_prompt(op) is None, "without select_account Google gets no prompt")
+op, _ = client(); google(op); loc, _ = authorize(op, prompt="select_account")
+ok(loc.endswith("/login") and google_prompt(op) == ["select_account"], "without idp_hint: our login page, then the chooser")
+st, h, b = req(op, "GET", "/login"); st, h, b = req(op, "POST", "/login", {"username": "alice@example.com", "password": "Passw0rd!demo", "_csrf": csrf(b)})
+ok("code" in query(follow(op, h["Location"])), "... a password sign-in finishes the request too")
+authorize(op); ok(google_prompt(op) is None, "a later request without the prompt does not inherit it")
+
+# an odd spelling of the parameter must not loop
+v, c = pkce(); raw = "/oauth2/authorize?" + urllib.parse.urlencode(dict(response_type="code", client_id="demo-spa", redirect_uri=redirect, scope="openid", state="s", code_challenge=c, code_challenge_method="S256", idp_hint="google"))
+op, _ = client(); google(op); loc = follow(op, raw + "&%70rompt=consent+select%5Faccount"); ok(loc.endswith(GOOGLE), "an encoded prompt is understood")
+loc = follow(op, google(op)[1]["Location"]); ok("code" in query(loc), "... and does not loop (%s)" % loc)
+
+# requests that end in an error do not sign anybody out
+loc, _ = authorize(op, prompt="none select_account"); ok(query(loc)["error"] == ["invalid_request"], "none + select_account is refused")
+st, h, b = req(op, "GET", raw.replace("tester", "other") + "&prompt=select_account"); ok(st == 400, "an unregistered redirect_uri is refused")
+ok(req(op, "GET", "/account")[0] == 200, "... and the person is still signed in")
+
 print("ALL OK")

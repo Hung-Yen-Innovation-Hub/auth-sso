@@ -82,6 +82,19 @@ Behaviour:
 * Not built yet: disconnect / link a second Google account, "set a password" for Google-only users (they can use
   *Forgot password*), more providers (GitHub, Microsoft - the `user_identity` table is provider-agnostic).
 
+### Send people straight to Google
+
+An app whose own page already has a "Sign in with Google" button can skip our login page. It adds these to its authorize request:
+
+| Parameter | Effect |
+|---|---|
+| `idp_hint=google` | A person who is not signed in goes straight to Google. The value only selects a configured provider: an unknown value, or Google not configured, shows our login page as usual |
+| `prompt=select_account` | Ends the present sign-in here and shows Google's account chooser, then continues the request once. Use it when people share a computer. It works without `idp_hint` too: our login page comes first |
+
+With `idp_hint`, a sign-in that fails at Google (cancelled, unverified email, disabled account, email domain not allowed) returns to the app's registered `redirect_uri` with `error=access_denied` and its `state`. The app does not learn which case it was; the audit log has the reason, except for a cancel. Without `idp_hint` the person stays on our login page, which shows a message.
+
+`prompt=select_account` does not sign the person out of Google or out of other apps.
+
 ## Production checklist
 
 * Set `AUTH_ISSUER_URI` to the public **https** URL (it is the token `iss`), `AUTH_COOKIE_SECURE=true`.

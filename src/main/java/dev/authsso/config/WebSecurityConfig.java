@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
+import dev.authsso.security.SelectAccountFilter;
 import dev.authsso.security.SocialLoginFailureHandler;
 import dev.authsso.security.SocialLoginSuccessHandler;
 import org.springframework.beans.factory.ObjectProvider;
@@ -46,8 +47,11 @@ public class WebSecurityConfig {
         .formLogin(f -> f.loginPage("/login").successHandler(success).failureHandler(failure))
         .logout(l -> l.logoutSuccessUrl("/login?logout"))
         .addFilterAfter(new ActiveAccountFilter(users), AnonymousAuthenticationFilter.class);
-    if (social.getIfAvailable() != null) { // "Continue with Google" is configured
-      http.oauth2Login(o -> o.loginPage("/login").successHandler(socialSuccess).failureHandler(socialFailure));
+    ClientRegistrationRepository providers = social.getIfAvailable();
+    if (providers != null) { // "Continue with Google" is configured
+      http.oauth2Login(o -> o.loginPage("/login")
+          .authorizationEndpoint(e -> e.authorizationRequestResolver(SelectAccountFilter.resolver(providers)))
+          .successHandler(socialSuccess).failureHandler(socialFailure));
     }
     return http.build();
   }

@@ -3,6 +3,7 @@ package dev.authsso.config;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import dev.authsso.security.IdpHintEntryPoint;
+import dev.authsso.security.SelectAccountFilter;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import org.springframework.security.oauth2.server.authorization.client.JdbcRegis
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.web.filter.CorsFilter;
@@ -53,6 +55,8 @@ public class AuthorizationServerConfig {
                   .authenticationConverter(new PublicClientRefreshTokenAuthenticationConverter())
                   .authenticationProvider(new PublicClientRefreshTokenAuthenticationProvider(clients)));
         })
+        // After the library has checked the request (a bad one signs nobody out), before it is saved for the login.
+        .addFilterAfter(new SelectAccountFilter(), AbstractPreAuthenticatedProcessingFilter.class)
         .authorizeHttpRequests(a -> a.anyRequest().authenticated())
         .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults())) // for /userinfo
         .exceptionHandling(ex -> {
