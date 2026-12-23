@@ -9,7 +9,7 @@ public record BrandingProperties(
 
   public BrandingProperties {
     if (name == null || name.isBlank()) name = "Auth SSO";
-    if (tagline == null || tagline.isBlank()) tagline = "One account for all your apps";
-    if (primaryColor == null || !primaryColor.matches("#[0-9a-fA-F]{6}")) primaryColor = "#4f46e5";
+    if (tagline == null || tagline.isBlank()) tagline = "Make every pick a game";
+    if (primaryColor == null || !primaryColor.matches("#[0-9a-fA-F]{6}")) primaryColor = "#1347ff";
   }
 }

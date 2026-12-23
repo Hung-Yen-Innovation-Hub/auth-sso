@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Randomizer (design mockup)</title>
+<style>
+/* Guideline p. 9: Arial is a supporting typeface. Impact stays inside the logo artwork. */
+:root {
+  --brand: #1347ff;
+  --brand-ink: #0e36c9;
+  --brand-soft: #e8edff;
+  --navy: #00103d;
+  --text: #0b1b33;
+  --muted: #55657a;
+  --line: #cfd8e6;
+  --field-line: #7f8da3;
+  --radius: 12px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; color: var(--text); font-family: Arial, Arimo, "Liberation Sans", Helvetica, sans-serif;
+  background: var(--navy); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--brand); text-decoration: none; font-weight: 700; }
+a:hover { text-decoration: underline; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+
+.shell {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; min-height: 100svh;
+  display: grid; grid-template-columns: minmax(0, 1fr) 456px; column-gap: clamp(40px, 6vw, 96px);
+  padding: 48px clamp(40px, 7vw, 112px);
+  background:
+    radial-gradient(75% 85% at 0% 0%, #00577f 0%, transparent 70%),
+    radial-gradient(70% 70% at 100% 108%, #5c0f45 0%, transparent 72%),
+    var(--navy);
+}
+
+.aside { position: relative; z-index: -1; display: flex; flex-direction: column; color: #fff; }
+.logo { display: block; height: 56px; width: auto; align-self: flex-start; }
+.pitch { margin: auto 0; padding-bottom: 220px; }
+.pitch h2 { margin: 0 0 18px; max-width: 11em; font-size: clamp(36px, 4.1vw, 60px); line-height: 1.06; letter-spacing: -.025em; text-wrap: balance; }
+.pitch p { margin: 0; max-width: 27em; font-size: 17px; line-height: 1.6; color: #d3def0; }
+.ribbon { position: absolute; display: block; height: auto; }
+.aside .ribbon { left: calc(-1 * clamp(40px, 7vw, 112px) - 24px); bottom: -8px; width: calc(100% + 340px); }
+
+.main { display: flex; align-items: center; }
+.card { width: 100%; padding: 40px; background: #fff; border-radius: 20px; }
+.card h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.15; letter-spacing: -.02em; }
+.sub { margin: 0 0 28px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.sub strong { color: var(--text); }
+form { display: grid; gap: 18px; }
+.field { display: grid; gap: 7px; }
+.field label { font-size: 14px; font-weight: 700; }
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.label-row a { font-size: 13px; }
+.input {
+  width: 100%; height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--text);
+  background: #fff; border: 1.5px solid var(--field-line); border-radius: var(--radius); outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.input::placeholder { color: #66748a; }
+.input:hover { border-color: var(--text); }
+.input:focus { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+.pw { position: relative; }
+.pw .input { padding-right: 72px; }
+.pw button {
+  position: absolute; right: 6px; top: 6px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.pw button:hover { color: var(--brand); background: var(--brand-soft); }
+.btn {
+  height: 50px; padding: 0 16px; border: 0; border-radius: var(--radius); background: var(--brand); color: #fff;
+  font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .15s;
+}
+.btn:hover { background: var(--brand-ink); text-decoration: none; }
+.btn:focus-visible { border-radius: var(--radius); }
+.btn:disabled { background: #e3e8f0; color: #55657a; cursor: not-allowed; }
+.btn-ghost { background: #fff; color: var(--text); border: 1.5px solid var(--line); }
+.btn-ghost:hover { background: #f3f6fb; border-color: var(--field-line); }
+.divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--muted); font-size: 13px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.foot { margin: 24px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.alert { border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin-bottom: 20px; }
+.alert-danger { background: #fdecef; color: #8c1230; }
+.alert-warn { background: #fdf1e0; color: #7a4300; }
+.alert-ok { background: #eef6dc; color: #3c5207; }
+
+@media (max-width: 960px) {
+  .shell { display: flex; flex-direction: column; padding: 28px 16px 0; }
+  .aside { display: contents; }
+  .logo { height: 44px; align-self: center; margin-bottom: 28px; }
+  .pitch { display: none; }
+  .main { width: 100%; max-width: 456px; margin: 0 auto; }
+  .card { padding: 28px 22px; }
+  .aside .ribbon { position: static; order: 3; align-self: center; flex: none; width: calc(100% + 56px); max-width: 760px; margin: auto -28px 0; padding-top: 28px; }
+}
+@media (min-width: 961px) and (max-height: 720px) {
+  .shell { padding-block: 28px; }
+  .card { padding: 28px 36px; }
+  .pitch { padding-bottom: 170px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Mockup only: not part of the design. */
+.mock { position: absolute; z-index: 5; top: 12px; right: 12px; font-size: 12px; color: #fff; }
+.mock select { font: inherit; padding: 4px; }
+.clean .mock { display: none; }
+@media (max-width: 960px) { .mock { position: static; padding: 8px; text-align: center; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="aside">
+    <svg class="logo" viewBox="0 0 1416 373.6" role="img" aria-label="Randomizer.game"><rect width="431" height="373.6" rx="39.7" fill="#1347ff"/><path fill="#fff" d="M431 94L431 190.3L430.6 191L165 258.4C159.7 260.6 156.9 265.2 157.1 269.6L311.4 373.6L233.5 373.6L215.7 373.6L151.9 373.6L138.2 365.9L31.9 305.7L148 98.9L119.7 83.3L0 296.2L0 287.8L0 111.9L62.8 0L86.4 0L161.1 0L223.9 35.7L245 109.5L227 146Z"/><path fill="#ffffff" d="M469.9 128.2L488.9 128.2Q507.9 128.2 514.6 129.6Q521.4 131.1 525.6 137.1Q529.8 143.2 529.8 156.4Q529.8 168.4 526.8 172.6Q523.8 176.7 515 177.5Q523 179.5 525.8 182.8Q528.5 186.1 529.2 188.9Q529.8 191.7 529.8 204.2L529.8 231.4L504.9 231.4L504.9 197.1Q504.9 188.8 503.6 186.8Q502.3 184.9 496.7 184.9L496.7 231.4L469.9 231.4L469.9 128.2ZM496.7 145.8L496.7 168.8Q501.3 168.8 503.1 167.6Q504.9 166.3 504.9 159.5L504.9 153.8Q504.9 148.9 503.1 147.4Q501.4 145.8 496.7 145.8ZM562.5 179.6L538.4 179.6L538.4 173.9Q538.4 164.1 540.6 158.8Q542.9 153.4 549.7 149.3Q556.6 145.3 567.5 145.3Q580.5 145.3 587.2 149.9Q593.8 154.5 595.1 161.2Q596.5 168 596.5 188.9L596.5 231.4L571.4 231.4L571.4 223.9Q569.1 228.4 565.3 230.7Q561.6 232.9 556.4 232.9Q549.7 232.9 544 229.2Q538.4 225.4 538.4 212.5L538.4 205.6Q538.4 196.1 541.4 192.6Q544.4 189.2 556.2 184.6Q568.9 179.6 569.8 177.9Q570.7 176.2 570.7 170.9Q570.7 164.3 569.7 162.3Q568.7 160.2 566.4 160.2Q563.8 160.2 563.2 161.9Q562.5 163.6 562.5 170.7L562.5 179.6ZM570.7 191.2Q564.5 195.7 563.5 198.8Q562.5 201.8 562.5 207.6Q562.5 214.1 563.4 216.1Q564.3 218 566.8 218Q569.2 218 570 216.5Q570.7 215 570.7 208.6L570.7 191.2ZM631.6 146.8L631.1 154.6Q633.9 149.9 638 147.6Q642 145.3 647.3 145.3Q653.9 145.3 658.2 148.4Q662.4 151.5 663.6 156.3Q664.8 161 664.8 172.1L664.8 231.4L639 231.4L639 172.8Q639 164.1 638.4 162.2Q637.9 160.2 635.3 160.2Q632.5 160.2 631.8 162.4Q631.1 164.6 631.1 174.2L631.1 231.4L605.3 231.4L605.3 146.8L631.6 146.8ZM732.3 128.2L732.3 231.4L706.5 231.4L706.5 225.3Q702.8 229.1 698.7 231Q694.6 232.9 690.2 232.9Q684.2 232.9 679.8 229.8Q675.4 226.6 674.1 222.5Q672.9 218.3 672.9 209L672.9 169.4Q672.9 159.6 674.1 155.5Q675.4 151.4 679.8 148.4Q684.3 145.3 690.5 145.3Q695.3 145.3 699.3 147Q703.2 148.7 706.5 152.2L706.5 128.2L732.3 128.2ZM706.5 168.1Q706.5 163.4 705.7 161.8Q704.9 160.2 702.5 160.2Q700.2 160.2 699.5 161.7Q698.7 163.1 698.7 168.1L698.7 209.5Q698.7 214.7 699.4 216.3Q700.2 218 702.4 218Q704.8 218 705.7 216.1Q706.5 214.3 706.5 207.2L706.5 168.1ZM799.9 176.5L799.9 197.2Q799.9 208.7 798.7 214Q797.6 219.3 793.8 223.9Q790 228.5 784.1 230.7Q778.2 232.9 770.6 232.9Q762 232.9 756.1 231.1Q750.2 229.2 746.9 225.4Q743.6 221.6 742.2 216.2Q740.8 210.8 740.8 200L740.8 178.4Q740.8 166.6 743.4 159.9Q745.9 153.3 752.5 149.3Q759.2 145.3 769.5 145.3Q778.2 145.3 784.4 147.8Q790.6 150.4 794 154.6Q797.4 158.7 798.6 163.1Q799.9 167.5 799.9 176.5ZM774.1 170.1Q774.1 163.6 773.4 161.9Q772.7 160.2 770.4 160.2Q768.1 160.2 767.3 161.9Q766.6 163.6 766.6 170.1L766.6 208.3Q766.6 214.3 767.3 216.1Q768.1 218 770.3 218Q772.6 218 773.4 216.3Q774.1 214.6 774.1 209.2L774.1 170.1ZM833.8 146.8L833.3 154.8Q836.3 150 840.5 147.7Q844.6 145.3 849.9 145.3Q860.2 145.3 866.2 154.8Q869.4 150 873.5 147.7Q877.6 145.3 882.5 145.3Q889.1 145.3 893.4 148.5Q897.7 151.6 898.9 156.3Q900.1 160.9 900.1 171.3L900.1 231.4L875.1 231.4L875.1 176.3Q875.1 165.4 874.4 162.8Q873.7 160.2 871 160.2Q868.3 160.2 867.5 162.8Q866.7 165.4 866.7 176.3L866.7 231.4L841.7 231.4L841.7 177.7Q841.7 165.2 841.1 162.7Q840.5 160.2 837.7 160.2Q836 160.2 834.8 161.6Q833.6 162.9 833.4 164.7Q833.3 166.6 833.3 172.7L833.3 231.4L808.3 231.4L808.3 146.8L833.8 146.8ZM935.5 128.2L935.5 141.6L909 141.6L909 128.2L935.5 128.2ZM935.5 146.8L935.5 231.4L909 231.4L909 146.8L935.5 146.8ZM984.9 146.8L984.9 165.5L965.9 214.5L984.9 214.5L984.9 231.4L941 231.4L941 213.7L960.4 163.8L942.9 163.8L942.9 146.8L984.9 146.8ZM1049 190.6L1015.6 190.6L1015.6 208.9Q1015.6 214.6 1016.5 216.3Q1017.3 218 1019.7 218Q1022.6 218 1023.6 215.8Q1024.6 213.6 1024.6 207.2L1024.6 196.1L1049 196.1L1049 202.3Q1049 210.2 1048 214.4Q1047 218.6 1043.4 223.4Q1039.7 228.2 1034.2 230.6Q1028.6 232.9 1020.2 232.9Q1012 232.9 1005.8 230.6Q999.5 228.2 996 224.1Q992.6 220 991.2 215.1Q989.9 210.1 989.9 200.7L989.9 176Q989.9 164.9 992.9 158.5Q995.9 152.1 1002.7 148.7Q1009.5 145.3 1018.4 145.3Q1029.2 145.3 1036.3 149.4Q1043.3 153.5 1046.2 160.3Q1049 167.1 1049 179.4L1049 190.6ZM1023.2 176.8L1023.2 170.6Q1023.2 164.1 1022.5 162.2Q1021.8 160.2 1019.6 160.2Q1016.9 160.2 1016.3 161.9Q1015.6 163.5 1015.6 170.6L1015.6 176.8L1023.2 176.8ZM1083.1 146.8L1082.1 157.9Q1087.7 146 1098.4 145.3L1098.4 175Q1091.3 175 1088 177Q1084.7 178.9 1083.9 182.3Q1083.1 185.7 1083.1 198L1083.1 231.4L1057.4 231.4L1057.4 146.8L1083.1 146.8ZM1112.2 210.4L1112.2 231.4L1092.7 231.4L1092.7 210.4L1112.2 210.4ZM1177.7 146.8L1177.7 212Q1177.7 225.2 1177.1 229Q1176.5 232.9 1172.8 237.2Q1169.1 241.5 1162.5 243.8Q1155.9 246 1145.9 246Q1133.6 246 1126.1 241.8Q1118.7 237.7 1118.4 225.4L1143.4 225.4Q1143.4 231 1147.5 231Q1150.4 231 1151.4 229.3Q1152.3 227.6 1152.3 222.1L1152.3 215.7Q1149 218.7 1145.3 220.3Q1141.7 221.8 1137.7 221.8Q1130.7 221.8 1126.2 219Q1121.7 216.2 1120.1 211.6Q1118.4 207.1 1118.4 198.6L1118.4 167.9Q1118.4 155.8 1122.7 150.6Q1127.1 145.3 1135.9 145.3Q1140.8 145.3 1144.8 147.2Q1148.8 149.2 1151.9 153.2L1153.7 146.8L1177.7 146.8ZM1151.9 169.2Q1151.9 163.4 1151.2 161.8Q1150.5 160.2 1148.2 160.2Q1146 160.2 1145.1 162.1Q1144.2 163.9 1144.2 169.2L1144.2 197.7Q1144.2 203.4 1144.9 205Q1145.6 206.7 1147.8 206.7Q1150.4 206.7 1151.1 204.7Q1151.9 202.7 1151.9 195.5L1151.9 169.2ZM1209.9 179.6L1185.7 179.6L1185.7 173.9Q1185.7 164.1 1188 158.8Q1190.3 153.4 1197.1 149.3Q1203.9 145.3 1214.8 145.3Q1227.9 145.3 1234.5 149.9Q1241.2 154.5 1242.5 161.2Q1243.8 168 1243.8 188.9L1243.8 231.4L1218.8 231.4L1218.8 223.9Q1216.4 228.4 1212.7 230.7Q1209 232.9 1203.8 232.9Q1197 232.9 1191.4 229.2Q1185.7 225.4 1185.7 212.5L1185.7 205.6Q1185.7 196.1 1188.7 192.6Q1191.7 189.2 1203.6 184.6Q1216.3 179.6 1217.2 177.9Q1218.1 176.2 1218.1 170.9Q1218.1 164.3 1217.1 162.3Q1216.1 160.2 1213.8 160.2Q1211.2 160.2 1210.5 161.9Q1209.9 163.6 1209.9 170.7L1209.9 179.6ZM1218.1 191.2Q1211.9 195.7 1210.9 198.8Q1209.9 201.8 1209.9 207.6Q1209.9 214.1 1210.8 216.1Q1211.6 218 1214.2 218Q1216.6 218 1217.3 216.5Q1218.1 215 1218.1 208.6L1218.1 191.2ZM1278.2 146.8L1277.7 154.8Q1280.7 150 1284.9 147.7Q1289 145.3 1294.3 145.3Q1304.6 145.3 1310.6 154.8Q1313.8 150 1317.9 147.7Q1322 145.3 1326.9 145.3Q1333.5 145.3 1337.8 148.5Q1342.1 151.6 1343.3 156.3Q1344.5 160.9 1344.5 171.3L1344.5 231.4L1319.5 231.4L1319.5 176.3Q1319.5 165.4 1318.8 162.8Q1318.1 160.2 1315.4 160.2Q1312.7 160.2 1311.9 162.8Q1311.1 165.4 1311.1 176.3L1311.1 231.4L1286.1 231.4L1286.1 177.7Q1286.1 165.2 1285.5 162.7Q1284.9 160.2 1282.1 160.2Q1280.4 160.2 1279.2 161.6Q1278 162.9 1277.8 164.7Q1277.7 166.6 1277.7 172.7L1277.7 231.4L1252.7 231.4L1252.7 146.8L1278.2 146.8ZM1411.8 190.6L1378.4 190.6L1378.4 208.9Q1378.4 214.6 1379.2 216.3Q1380.1 218 1382.4 218Q1385.4 218 1386.3 215.8Q1387.3 213.6 1387.3 207.2L1387.3 196.1L1411.8 196.1L1411.8 202.3Q1411.8 210.2 1410.8 214.4Q1409.8 218.6 1406.1 223.4Q1402.5 228.2 1396.9 230.6Q1391.4 232.9 1382.9 232.9Q1374.8 232.9 1368.5 230.6Q1362.3 228.2 1358.8 224.1Q1355.3 220 1354 215.1Q1352.6 210.1 1352.6 200.7L1352.6 176Q1352.6 164.9 1355.6 158.5Q1358.6 152.1 1365.5 148.7Q1372.3 145.3 1381.2 145.3Q1392 145.3 1399 149.4Q1406.1 153.5 1408.9 160.3Q1411.8 167.1 1411.8 179.4L1411.8 190.6ZM1385.9 176.8L1385.9 170.6Q1385.9 164.1 1385.2 162.2Q1384.5 160.2 1382.4 160.2Q1379.7 160.2 1379 161.9Q1378.4 163.5 1378.4 170.6L1378.4 176.8L1385.9 176.8Z"/></svg>
+    <div class="pitch">
+      <h2>Make every pick a game</h2>
+      <p>Add your class list, then let a UFO, a spinning wheel or a race choose who goes next.</p>
+    </div>
+    <svg class="ribbon" viewBox="0 0 714.9 136.7" aria-hidden="true"><defs><linearGradient id="rb" gradientUnits="userSpaceOnUse" x1="476.8" y1="89.3" x2="3.2" y2="123.3"><stop offset="0" stop-color="#0ac619"/><stop offset=".213" stop-color="#00bf51"/><stop offset=".542" stop-color="#00acfc"/><stop offset=".799" stop-color="#024c9b"/><stop offset=".928" stop-color="#451c85"/><stop offset="1" stop-color="#571381"/></linearGradient><linearGradient id="rl" gradientUnits="userSpaceOnUse" x1="522" y1="-19.1" x2="632.9" y2="103.4"><stop stop-color="#b8dd1d"/><stop offset="1" stop-color="#fee81b"/></linearGradient><linearGradient id="rc" gradientUnits="userSpaceOnUse" x1="455" y1="25" x2="505" y2="65"><stop offset=".28" stop-color="#b9dd1d"/><stop offset=".72" stop-color="#6bd11e"/><stop offset="1" stop-color="#2fca1b"/></linearGradient></defs><g fill="none" stroke-width="17.2" stroke-linecap="round"><path stroke="url(#rb)" d="M8 118C48 95 96 82 146 82C195 82 238 90 280 106C310 117.5 338 127 372 127C418 127 452 116 479 92"/><path stroke="url(#rc)" d="M479 92C496 76 506 56 506.6 36C507 21 501 9.8 487 9.8C472 9.8 461.6 25 461.6 42"/><path stroke="url(#rl)" d="M461.6 42C461.6 80 486 109 521 109C556 109 577 91 599 71C625 47.5 648 26.8 681 26.8C690 26.8 698 27.5 705 29.3"/></g></svg>
+  </aside>
+  <main class="main">
+    <div class="card">
+      <h1>Welcome back</h1>
+      <p class="sub" id="sub">Sign in to your account.</p>
+      <div id="alert"></div>
+      <form id="login-form">
+        <div class="field">
+          <label for="username">Email or username</label>
+          <input class="input" type="text" id="username" placeholder="you@example.com" autocomplete="off">
+        </div>
+        <div class="field">
+          <div class="label-row"><label for="password">Password</label><a href="#">Forgot password?</a></div>
+          <div class="pw">
+            <input class="input" type="password" id="password" placeholder="Enter your password" autocomplete="off">
+            <button type="button" id="pw-toggle" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button class="btn" type="submit" id="submit">Sign in</button>
+      </form>
+      <div class="divider">or</div>
+      <a class="btn btn-ghost" href="#"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Continue with Google</a>
+      <p class="foot">Need help? <a href="#">support@example.com</a></p>
+    </div>
+  </main>
+</div>
+<label class="mock">Mockup state
+  <select id="state">
+    <option value="default">Default</option>
+    <option value="app">Opened from an app</option>
+    <option value="error">Wrong password</option>
+    <option value="locked">Account locked</option>
+    <option value="unavailable">Service unavailable</option>
+    <option value="logout">Signed out</option>
+  </select>
+</label>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var alerts = {
+    error: ['danger', 'Incorrect username or password.'],
+    locked: ['danger', '<strong>Account temporarily locked.</strong> Too many attempts. Try again in a few minutes.'],
+    unavailable: ['warn', 'Sign-in is temporarily unavailable. Please try again shortly.'],
+    logout: ['ok', 'You have been signed out.']
+  };
+  function show(s) {
+    var a = alerts[s];
+    $('alert').innerHTML = a ? '<div class="alert alert-' + a[0] + '" role="' + (a[0] === 'ok' ? 'status' : 'alert') + '">' + a[1] + '</div>' : '';
+    $('sub').innerHTML = s === 'app' ? 'Sign in to continue to <strong>Randomizer</strong>.' : 'Sign in to your account.';
+    $('submit').disabled = s === 'locked';
+    $('submit').textContent = s === 'locked' ? 'Temporarily locked' : 'Sign in';
+  }
+  $('state').addEventListener('change', function () { show(this.value); });
+  $('login-form').addEventListener('submit', function (e) { e.preventDefault(); });
+  $('pw-toggle').addEventListener('click', function () {
+    var pw = $('password'), on = pw.type === 'password';
+    pw.type = on ? 'text' : 'password';
+    this.textContent = on ? 'Hide' : 'Show';
+    this.setAttribute('aria-label', on ? 'Hide password' : 'Show password');
+  });
+})();
+</script>
+</body>
+</html>

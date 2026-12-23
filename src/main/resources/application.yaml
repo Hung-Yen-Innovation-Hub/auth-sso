@@ -40,8 +40,8 @@ auth:
     issuer-uri: ${AUTH_GOOGLE_ISSUER_URI:}
   branding:
     name: ${AUTH_BRAND_NAME:Auth SSO}
-    tagline: ${AUTH_BRAND_TAGLINE:One account for all your apps}
-    primary-color: ${AUTH_BRAND_COLOR:#4f46e5}
+    tagline: ${AUTH_BRAND_TAGLINE:Make every pick a game}
+    primary-color: ${AUTH_BRAND_COLOR:#1347ff}
     logo-url: ${AUTH_BRAND_LOGO_URL:}
     support-email: ${AUTH_BRAND_SUPPORT_EMAIL:}
 
