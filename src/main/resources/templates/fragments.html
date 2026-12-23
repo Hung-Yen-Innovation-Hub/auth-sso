@@ -31,6 +31,8 @@
         <form th:action="@{/logout}" method="post" class="inline"><button class="btn-link" type="submit">Sign out</button></form>
     </div>
 </aside>
+<img th:fragment="logo" class="logo" th:src="@{/assets/img/randomizer-logo-white.svg}" alt="Randomizer.game">
+<img th:fragment="ribbon" class="ribbon" th:src="@{/assets/img/randomizer-ribbon.svg}" alt="">
 <th:block th:fragment="flash">
     <div class="flash ok" th:if="${ok != null}">
         <span th:text="${ok}">Done</span>

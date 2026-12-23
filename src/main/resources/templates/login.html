@@ -10,37 +10,19 @@
 <body>
 <div class="shell">
 
-    <!-- Brand panel (hidden on small screens) -->
+    <!-- On small screens only the logo and the ribbon stay -->
     <aside class="aside">
-        <div class="logo">
-            <span class="logo-mark">
-                <img th:if="${brand.logoUrl() != null and !brand.logoUrl().isBlank()}" th:src="${brand.logoUrl()}" alt="">
-                <span th:unless="${brand.logoUrl() != null and !brand.logoUrl().isBlank()}" th:text="${#strings.substring(brand.name(), 0, 1)}">A</span>
-            </span>
-            <span th:text="${brand.name()}">Auth SSO</span>
-        </div>
-
+        <img th:replace="~{fragments :: logo}">
         <div class="pitch">
-            <h2 th:text="${brand.tagline()}">One account for all your apps</h2>
-            <p>Sign in once and move between every connected application without signing in again.</p>
-            <ul class="points">
-                <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 10.5l3.2 3.2L15 6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Single sign-on across apps</li>
-                <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 10.5l3.2 3.2L15 6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Your access is managed in one place</li>
-                <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 10.5l3.2 3.2L15 6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Secured with two-step verification</li>
-            </ul>
+            <h2 th:text="${brand.tagline()}">Make every pick a game</h2>
+            <p>Add your class list, then let a UFO, a spinning wheel or a race choose who goes next.</p>
         </div>
-
-        <small>&copy; <span th:text="${brand.name()}">Auth SSO</span></small>
+        <img th:replace="~{fragments :: ribbon}">
     </aside>
 
     <!-- Form panel -->
     <main class="main">
         <div class="card">
-            <div class="mobile-logo">
-                <span class="logo-mark" th:text="${#strings.substring(brand.name(), 0, 1)}">A</span>
-                <span th:text="${brand.name()}">Auth SSO</span>
-            </div>
-
             <h1>Welcome back</h1>
             <p class="sub">
                 <span th:if="${appName != null}">Sign in to continue to <strong th:text="${appName}">App</strong>.</span>
@@ -87,7 +69,6 @@
 
                 <button class="btn" type="submit" th:disabled="${locked != null and locked}">
                     <span th:text="${locked != null and locked} ? 'Temporarily locked' : 'Sign in'">Sign in</span>
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
             </form>
 

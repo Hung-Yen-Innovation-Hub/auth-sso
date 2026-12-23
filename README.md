@@ -61,8 +61,10 @@ Browser apps may call the token endpoint directly: allowed CORS origins are deri
 * Two-step verification (TOTP, authenticator apps) with one-time recovery codes.
 * "Apps you are signed in to" for users; admins can sign a user out everywhere, deactivate, unlock, reset 2-step.
 * Append-only audit log with filter and CSV export.
-* Branding without code changes: `AUTH_BRAND_NAME`, `AUTH_BRAND_TAGLINE`, `AUTH_BRAND_COLOR`,
-  `AUTH_BRAND_LOGO_URL`, `AUTH_BRAND_SUPPORT_EMAIL`.
+* Branding: `AUTH_BRAND_NAME`, `AUTH_BRAND_TAGLINE` (headline of the sign-in page), `AUTH_BRAND_COLOR`,
+  `AUTH_BRAND_SUPPORT_EMAIL`, and `AUTH_BRAND_LOGO_URL` (square mark in the account and admin pages). The public pages
+  follow the Randomizer.game logo guideline: their logo and ribbon are in `static/assets/img`, and the sentence under
+  the headline is in `login.html`.
 
 ## Sign in with Google
 
