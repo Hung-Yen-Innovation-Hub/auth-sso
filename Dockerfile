@@ -3,8 +3,7 @@ FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
-# Fetch the dependencies in their own layer, so a code change does not download them again.
-RUN ./gradlew --no-daemon --quiet dependencies > /dev/null
+# CI builds on a fresh runner. Resolve only what bootJar needs in one Gradle invocation.
 COPY src ./src
 RUN ./gradlew --no-daemon --quiet bootJar -x test
 
