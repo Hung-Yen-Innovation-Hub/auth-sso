@@ -5,11 +5,11 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd); E2E="$ROOT/e2e"; WORK=$(mktemp -d); JAVA=${JAVA:-java}
 export E2E_ADMIN_PASSWORD=E2e-admin-password-1 PYTHONPATH="$E2E" PYTHONDONTWRITEBYTECODE=1
 APP=""; MOCK=""
-cleanup() { [ -n "$APP" ] && kill $APP 2>/dev/null; [ -n "$MOCK" ] && kill $MOCK 2>/dev/null; docker rm -f authsso-e2e-pg authsso-e2e-mail >/dev/null 2>&1; rm -rf "$WORK"; }
+cleanup() { [ -n "$APP" ] && kill $APP 2>/dev/null; [ -n "$MOCK" ] && kill $MOCK 2>/dev/null; docker rm -fv authsso-e2e-pg authsso-e2e-mail >/dev/null 2>&1; rm -rf "$WORK"; }
 trap cleanup EXIT
 JAR=$(ls "$ROOT"/build/libs/*.jar | grep -v plain | head -1) || { echo "run ./gradlew bootJar first"; exit 1; }
 
-db() { docker rm -f authsso-e2e-pg >/dev/null 2>&1
+db() { docker rm -fv authsso-e2e-pg >/dev/null 2>&1
   docker run -d --name authsso-e2e-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=authsso -p 5434:5432 postgres:16-alpine >/dev/null
   until docker exec authsso-e2e-pg pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done; }
 start() { # optional: allowed sign-up domains
